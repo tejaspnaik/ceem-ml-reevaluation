@@ -1,0 +1,30 @@
+# Workload construction (Phase 3). Google trace = clusterdata-2011-2 (A-01).
+google:
+  time_origin_utc: "2026-09-05T03:00:00+00:00"   # trace second 0 == first carbon hour (A-02)
+  min_duration_s: 300                            # A-03
+  max_duration_s: 21600
+  scale: {cpu_cores: 16, mem_gb: 64}             # normalised 1.0 -> largest host (A-04)
+  pool_tasks_per_window: 1500                    # eligible tasks kept per 1 h arrival window
+  usage_workers: 6                               # parallel readers for the 40 GB task_usage table
+
+carbon:
+  zones: [DE, FR, IN-SO, PL, SE]
+  units: gCO2eq/kWh
+
+synthetic:                                       # Poisson workload (A-45)
+  tasks_per_seed: 1000                           # nested: first N of this realisation
+  vm_type_probs: [0.6, 0.25, 0.1, 0.05]          # order of vm_types below
+  mean_duration_min: 40
+  min_duration_s: 300
+  max_duration_s: 21600
+  util_beta: [2, 5]                              # per-task mean utilisation ~ Beta(a, b)
+  ar_phi: 0.8
+  ar_sigma: 0.05
+
+vm_types:                                        # A-28
+  - {vcpus: 1, ram_mb: 2048}
+  - {vcpus: 2, ram_mb: 4096}
+  - {vcpus: 4, ram_mb: 8192}
+  - {vcpus: 8, ram_mb: 16384}
+vm_mips_per_vcpu: 2200                           # A-22
+util_floor: 0.005                                # A-29

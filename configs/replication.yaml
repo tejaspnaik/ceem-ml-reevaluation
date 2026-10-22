@@ -1,0 +1,61 @@
+# Top-level reproduction settings (see docs/assumptions_and_deviations.md for every A-xx / D-xx id).
+seed: 42                                  # data sampling + ML training
+
+paths:
+  raw_task_events: data/raw/google_task_events/task_events   # clusterdata-2011-2 task_events (A-01)
+  raw_task_usage: data/raw/google_trace                      # clusterdata-2011-2 task_usage  (A-01)
+  raw_carbon: data/raw/carbon                                 # Electricity Maps zone CSVs     (A-06)
+  interim: data/interim
+  processed: data/processed
+  predictions: data/predictions
+  models: models
+  results: results
+  simulator_jar: simulator/target/ceem-sim.jar
+
+time:
+  hours_total: 696                        # 29 days of carbon data == trace length (A-02)
+  split_fraction: 0.8                     # chronological 80/20 split -> hour 556.8 (R11, A-12)
+  window_s: 300                           # trace + scheduling resolution (A-31)
+
+experiment:                               # fixed-configuration replication (Phase 8)
+  algorithms: [CEEM_ML, EAH, SVC, RLS]
+  sources: [google, synthetic]
+  task_counts: [100, 250, 500, 750, 1000] # paper range 100-1000 (R9); grid is A-41
+  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # A-43
+  arrival_window_h: 1.0                   # A-41
+  test_window_start: 558                  # first test window (dataset hour), A-42
+  test_window_step: 12
+  run_cap_h: 24                           # A-44
+  parallel_runs: 6
+
+rls_training:                             # A-62
+  episodes: 40
+  train_window_start: 6
+  train_window_step: 12
+
+sensitivity:                              # supplementary studies (Phase 8.3), Google source unless stated
+  seeds: [0, 1, 2, 3, 4]
+  task_count: 500
+  studies:
+    arrival_intensity:                    # Poisson source, arrival window length (rate = N / window)
+      source: synthetic
+      algorithms: [CEEM_ML, EAH]
+      values: [0.5, 1.0, 2.0, 4.0]
+    thresholds:                           # (U_min, U_max)
+      algorithms: [CEEM_ML, EAH]
+      values: [[0.1, 0.7], [0.2, 0.8], [0.3, 0.9]]
+    dvfs_levels:                          # CEEM-ML only
+      algorithms: [CEEM_ML]
+      values: [none, two_level, full]
+    dvfs_rule:                            # CEEM-ML only: objective-driven vs. SLA-blind threshold P-state choice
+      algorithms: [CEEM_ML]
+      values: [objective, threshold]
+    carbon_variation:                     # zones the 100 hosts are spread over
+      algorithms: [CEEM_ML, EAH]
+      values: [[DE, FR, IN-SO, PL, SE], [DE]]
+    weights:                              # CEEM-ML objective weights (alpha0, beta0, gamma0, adaptive)
+      algorithms: [CEEM_ML]
+      values: [[0.4, 0.4, 0.2, true], [0.4, 0.4, 0.2, false], [0.8, 0.0, 0.2, false], [0.1, 0.7, 0.2, false]]
+    deadline_factor:                      # rho in deadline = arrival + rho * duration
+      algorithms: [CEEM_ML, EAH]
+      values: [1.1, 1.25, 1.5]

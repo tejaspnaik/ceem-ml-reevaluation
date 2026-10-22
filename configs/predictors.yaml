@@ -1,0 +1,27 @@
+# Predictor settings (Phase 4). None of these values is given in the paper (A-10 ... A-17).
+dataset:
+  total_samples: 10000                    # paper R10
+  train_samples: 8000                     # 80 % (R11), from training-period tasks
+  test_samples: 2000                      # 20 %, from test-period tasks
+  cv_folds: 5                             # R12, expanding-window TimeSeriesSplit on the training split
+
+lstm:                                     # Eq. 1
+  seq_len: 12                             # 12 x 300 s = 1 h of history
+  hidden: 32
+  layers: 1
+  lr: 0.001
+  batch_size: 64
+  max_epochs: 60
+  patience: 8
+  val_fraction: 0.1                       # last 10 % (chronological) of the training split
+  seed: 42
+
+gbr:                                      # Eq. 2
+  lags: [0, 1, 2, 23]                     # C(h), C(h-1), C(h-2), C(h-23)
+  renewable_lags: [0, 1]                  # G(h), G(h-1)
+  n_estimators: 300
+  learning_rate: 0.05
+  max_depth: 3
+  subsample: 0.8
+  loss: squared_error
+  seed: 42

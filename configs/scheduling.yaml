@@ -1,0 +1,29 @@
+# Scheduling policy settings (Phases 5-7). Identical infrastructure constraints for every algorithm (R16).
+interval_s: 300                           # A-31
+u_min: 0.2                                # A-32
+u_max: 0.8
+cpu_allocation_ratio: 4.0                 # A-30
+ram_allocation_ratio: 1.0
+dvfs_levels: full                         # key in hosts.yaml:dvfs (used by CEEM-ML only)
+
+sla:
+  deadline_factor: 1.25                   # rho (A-40)
+  delta: 0.05                             # acceptable SLA violation ratio in Eq. 5
+
+ceem_ml:                                  # A-33, A-34
+  alpha0: 0.4
+  beta0: 0.4
+  gamma0: 0.2
+  lambda: 0.1
+  adaptive_weights: true
+  p_ref_w: 240.0
+  dvfs_rule: objective                    # objective (A-36) | threshold (sensitivity: SLA-blind P-state rule)
+                                          # forecast-error sigma for throttle risk = LSTM validation RMSE (models/lstm_meta.json)
+
+rls:                                      # A-62
+  learning_rate: 0.1
+  discount: 0.9
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_eval: 0.05
+  reward_weights: [0.4, 0.4, 0.2]         # energy, carbon, risk

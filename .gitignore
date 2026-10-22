@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Large or regenerable data (see README / docs/dataset_report.md for how to recreate)
+data/raw/
+data/interim/
+data/processed/
+data/predictions/
+models/
+results/raw/
+results/processed/
+
+# Java / CloudSim build
+simulator/target/
+simulator/third_party/
+
+# Secrets
+.env
+*.key
+
+# Editors / OS
+.idea/
+.vscode/
+*.log
+Thumbs.db
