@@ -308,6 +308,14 @@ public final class CeemDatacenter extends PowerDatacenter {
         lastAdvance = now;
     }
 
+    /**
+     * After the run: keeps accounting the (sleeping) hosts until `horizon`, the scenario's latest deadline, so every
+     * algorithm is measured over the same interval even when sleep power is non-zero. No-op if already past it.
+     */
+    public void accountUntil(double horizon) {
+        advance(horizon);
+    }
+
     /** After all decisions at time now: fresh allocations, sleep empty hosts, power rates, next completion event. */
     private void settle(double now) {
         double next = Double.MAX_VALUE;

@@ -40,7 +40,7 @@ choice changes; the reproduction report cites these IDs.
 | A-23 | Power at f_max | `P = P_idle + (P_max − P_idle)·U` (Eq. 3), `U` relative to nominal capacity | Paper Eq. 3 | – |
 | A-24 | Power under DVFS | `P = P_idle + (P_max − P_idle)·(V_l/V_0)²·(f_l/f_0)·U_l`, `U_l` = utilisation of the scaled capacity; idle power not scaled | Eq. 6 (`P_dyn ∝ V²f`) | – |
 | A-25 | DVFS levels | ratios from the Intel Pentium M 1.6 GHz SpeedStep table: (f, V) = (1.6 GHz, 1.484 V), (1.4, 1.420), (1.2, 1.276), (1.0, 1.164), (0.8, 1.036), (0.6, 0.956), applied as f/f₀ and V/V₀ to each host | Only published V/f pairs found ([SpeedStep](https://en.wikipedia.org/wiki/SpeedStep), [hardwaresecrets](https://hardwaresecrets.com/inside-pentium-m-architecture/7/)); Xeon E5 per-P-state voltages are not published | `hosts.yaml: dvfs` |
-| A-26 | Sleep | a host with no VMs sleeps at P_sleep = 0 W; wake-up instantaneous and free | CloudSim convention (idle host = switched off) | `hosts.yaml: sleep_power_w` |
+| A-26 | Sleep | a host with no VMs sleeps at P_sleep = 0 W; wake-up instantaneous and free; energy is accounted until the scenario's latest deadline so all algorithms share one interval. Sensitivity study `sleep_power` brackets 0 / 5 / 15 W (no verified server S3 measurement was found; one unverifiable lab report claims < 1 W) | CloudSim convention (idle host = switched off) | `hosts.yaml: sleep_power_w` |
 | A-27 | Network / migration | host BW 1 Gbit/s, VM BW reservation 10 Mbit/s (so bandwidth never limits packing; 100 Mbit/s would cap a host at 10 VMs), storage 1 TB, image 2.5 GB; migration time `RAM/(BW/2)` (2 GB → 33 s); 10 % CPU overhead on target and 10 % slowdown on source during migration | CloudSim `PowerDatacenter` / `VmSchedulerTimeShared` | `hosts.yaml` |
 | A-28 | VM catalog | (1 vCPU, 2 GB), (2, 4 GB), (4, 8 GB), (8, 16 GB); a task gets the smallest type covering both requests | Request quantiles: median 0.4 cores / 1.6 GB, p99 2.1 cores / 8 GB | `workload.yaml: vm_types` |
 | A-29 | Task → CloudSim | one VM + one cloudlet per task; cloudlet length = planned work `Σ_k u_k·MIPS_vm·overlap_k`; utilisation floor 0.005 | Un-throttled tasks finish exactly at their trace duration; CloudSim deletes a VM whose requested MIPS is 0 | `workload.yaml` |
@@ -108,3 +108,9 @@ choice changes; the reproduction report cites these IDs.
 * On the dev windows the final rule still has more SLA violations than EAH (13.7 % vs. 9.5 % and 10.8 % vs. 8.3 %),
   while saving energy relative to CEEM-ML without DVFS. **No further changes were made to improve CEEM-ML's numbers;**
   the configuration in `configs/` was frozen before the experiment matrix (Phase 8) was run.
+* After the first complete matrix, a re-run check found that runs with several overloaded hosts in one tick were not
+  bit-reproducible: EAH, RLS and CEEM-ML iterated a `HashSet` of hosts, whose order depends on per-JVM identity hash
+  codes. The set now keeps host order (`LinkedHashSet`). Accounting was also extended to the latest deadline (A-26),
+  which leaves 0 W results unchanged. The RLS Q-table, all 400 main runs, all sensitivity runs and the demo runs were
+  regenerated with the fixed build; no configuration value changed. A test now reruns two heavy runs in fresh JVMs
+  and requires identical results.

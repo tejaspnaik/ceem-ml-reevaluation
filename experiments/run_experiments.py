@@ -157,6 +157,8 @@ def plan_sensitivity():
                 ov = {"ceem.alpha0": value[0], "ceem.beta0": value[1], "ceem.gamma0": value[2], "ceem.adaptive": str(value[3]).lower()}
             elif study == "deadline_factor":
                 ov = {"deadline_factor": value}
+            elif study == "sleep_power":
+                ov = {"p_sleep": value}
             label = "-".join(map(str, value)) if isinstance(value, list) else str(value)
             for seed in sens["seeds"]:
                 for alg in spec["algorithms"]:

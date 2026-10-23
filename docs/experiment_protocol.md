@@ -53,8 +53,9 @@ checked via the `capped` and `tasks_unfinished` fields).
 | `mean_freq_ratio_active` | time-weighted mean f/f_max of powered-on hosts | ratio |
 | `wl_forecast_mae/rmse`, `ci_forecast_mae` | forecast errors over the run's tasks / zones-hours | util., gCO2/kWh |
 
-Because sleeping hosts draw 0 W (A-26), energy after the last task completes is zero for every algorithm, so all
-algorithms are compared over equivalent intervals even though makespans differ slightly.
+Energy and carbon are accounted from 0 until the scenario's latest task deadline (or the last completion, if later), a
+point that depends only on the scenario, so every algorithm is measured over the same interval; after the last
+completion all hosts are asleep (0 W by default, A-26).
 
 ## 4. Improvement formulas
 
@@ -88,6 +89,7 @@ Google trace unless stated, N = 500, seeds 0–4, one factor varied, everything 
 | carbon_variation | 5 zones, single zone DE | CEEM-ML, EAH |
 | weights | (α0, β0, γ0, adaptive) = (0.4, 0.4, 0.2, yes), (0.4, 0.4, 0.2, no), (0.8, 0, 0.2, no), (0.1, 0.7, 0.2, no) | CEEM-ML |
 | deadline_factor | ρ = 1.1, 1.25, 1.5 | CEEM-ML, EAH |
+| sleep_power | 0, 5, 15 W per sleeping host (assumption bracket; no verified S3 measurement) | CEEM-ML, EAH |
 
 These are reported separately from the fixed-configuration replication and never used for the paper-claim comparison.
 

@@ -14,13 +14,13 @@ improvements of CEEM-ML (positive = better). Details: [`docs/reproduction_report
 
 | | Paper | vs EAH | vs SVC | vs RLS |
 |---|---|---|---|---|
-| Energy reduction | 27.9 % | 4.6 % | 30.6 % | 12.2 % |
-| Carbon reduction | 30.6 % | 85.9 % | 90.1 % | 82.6 % |
-| Utilisation improvement | 21.4 % | −10.3 % | +18.7 % | −10.0 % |
-| SLA-violation reduction | 17.2 % | −107.5 % | −26.5 % | −103.0 % |
+| Energy reduction | 27.9 % | 4.6 % | 30.6 % | 11.8 % |
+| Carbon reduction | 30.6 % | 85.9 % | 90.0 % | 83.0 % |
+| Utilisation improvement | 21.4 % | −10.4 % | +18.7 % | −10.6 % |
+| SLA-violation reduction | 17.2 % | −112.8 % | −28.2 % | −125.5 % |
 
 * Carbon savings come mainly from moving load to low-intensity zones (SE, FR); with all hosts in one zone they drop to
-  11.6 % against EAH.
+  11.0 % against EAH, and with 15 W per sleeping host instead of 0 W they fall to 28.4 %.
 * CEEM-ML's DVFS saves energy but roughly doubles deadline misses on the Google trace (none on the synthetic workload).
 * The predictors do not reproduce 95.6 % accuracy or an 18.3 % RMSE gain: LSTM and GBR tie a linear regression.
 * Energy and carbon improvements are significant at Holm-adjusted p < 0.01 against every baseline; SLA and
@@ -62,7 +62,7 @@ files are a manual-placement input (see the dataset report).
 | **Train** LSTM + GBR, evaluate, forecast (Phase 4) | `.\scripts\train_models.ps1` | `models/lstm.pt`, `models/gbr.joblib`, `results/tables/predictor_metrics.*`, `data/predictions/` |
 | **Run CloudSim** experiments (Phase 8) | `.\scripts\run_simulations.ps1` (`-Plan main`, `sensitivity`, `demo`, `smoke`, `train-rls`) | `results/raw/runs/*/`, `results/raw/runs.csv`, `models/rls_qtable.csv` |
 | Statistics and figures (Phases 9–10) | `.\scripts\evaluate_results.ps1` | `results/tables/`, `results/figures/` |
-| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 17 Python + 10 Java tests |
+| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 18 Python + 11 Java tests |
 | Everything | `.\experiments\run_all.ps1` | all of the above (~25 min) |
 
 A single simulation: `java -jar simulator\target\ceem-sim.jar results\raw\runs\<run_id>\run.properties`;

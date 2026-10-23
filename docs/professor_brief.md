@@ -65,7 +65,7 @@ test): one 2-core VM at 50 % on a 4-core 100/200 W host for 600 s → U = 0.25, 
 | Model **training** (LSTM, GBR) + evaluation + forecasts | `.\scripts\train_models.ps1` (runs `ml\train_lstm.py`, `ml\train_gbr.py`, `ml\evaluate_predictors.py`, `ml\predict.py`) |
 | **Build CloudSim** 5.0 and the simulator, run its tests | `.\scripts\build_simulator.ps1` |
 | **Run one CloudSim** simulation | `java -jar simulator\target\ceem-sim.jar <run.properties>`; sanity check `--selftest` |
-| **Experiment matrix** (RLS training, 400 runs, 165 sensitivity runs) | `.\scripts\run_simulations.ps1` |
+| **Experiment matrix** (RLS training, 400 runs, 195 sensitivity runs) | `.\scripts\run_simulations.ps1` |
 | Statistics and figures | `.\scripts\evaluate_results.ps1` |
 | Everything from raw data | `.\experiments\run_all.ps1` |
 
@@ -80,9 +80,9 @@ baseline: paired t-test and Wilcoxon test, Holm-corrected, p < 0.01 required for
 
 | Claim | Paper | Ours (vs EAH / SVC / RLS) | Verdict |
 |---|---|---|---|
-| Energy | −27.9 % | −4.6 / −30.6 / −12.2 % | Only the SVC comparison matches |
-| Carbon | −30.6 % | −85.9 / −90.1 / −82.6 % | Much larger, because of zone shifting (−11.6 % with one zone) |
-| Utilisation | +21.4 % | −10.3 / +18.7 / −10.0 % | Matches only against SVC |
+| Energy | −27.9 % | −4.6 / −30.6 / −11.8 % | Only the SVC comparison matches |
+| Carbon | −30.6 % | −85.9 / −90.0 / −83.0 % | Much larger, because of zone shifting (−11.0 % with one zone; −28.4 % if sleeping servers draw 15 W) |
+| Utilisation | +21.4 % | −10.4 / +18.7 / −10.6 % | Matches only against SVC |
 | SLA violations | −17.2 % | about twice as many as EAH and RLS on Google data | Not reproduced |
 | Prediction | 95.6 % accuracy, −18.3 % RMSE | 70.6 % / 96.7 %; no RMSE gain over linear regression | Not reproduced |
 | p < 0.01 | yes | yes for energy and carbon; SLA and utilisation significantly worse vs EAH/RLS | Partly |
@@ -98,7 +98,8 @@ chart for "carbon reduction", a bibliometric chart for "PUE", a biomedical chart
   (power values from SPECpower, DVFS voltages from a published SpeedStep table, OpenStack overcommit defaults,
   Beloglazov thresholds).
 * The 2011 Google trace and the 2026 carbon data are aligned by offset — a simulation construct.
-* Sleeping servers draw 0 W and wake instantly (CloudSim's convention); migrations between countries cost the same as
+* Sleeping servers draw 0 W and wake instantly (CloudSim's convention); the carbon result is very sensitive to this
+  (15 W per sleeping server cuts the reduction against EAH from 89.7 % to 28.4 %); migrations between countries cost the same as
   within a site. Both make consolidation and spatial shifting look easier than in reality.
 * "Prediction accuracy" and the paper's baselines had to be defined by us.
 * We found and worked around two bugs in CloudSim 5.0's migration code (documented, with tests).
@@ -134,12 +135,13 @@ inputs is as good as LSTM/GBR.
 
 **Why is the carbon reduction so much larger than the paper's?** Our 100 hosts sit in five real grid zones whose
 intensity differs up to 25×, and CEEM-ML's carbon term moves work into Sweden and France. With all hosts in Germany the
-reduction against EAH is 11.6 %, close to the energy difference.
+reduction against EAH is 11.0 %, close to the energy difference. If sleeping servers draw 15 W instead of 0 W, it
+falls to 28.4 %, because idle servers in dirty zones keep emitting whatever the scheduler does.
 
 **Why are SLA violations worse?** Two effects on the Google trace: tasks of the same job arrive together with
 correlated, often high, CPU use that no scheduler can know in advance, and CEEM-ML lowers CPU frequency based on
 forecasts that under-predict high utilisation, which slows some VMs past their deadline. Without DVFS CEEM-ML's
-violations fall from 8.1 % to 4.8 % (N = 500 study) while energy rises 14 %. With a looser deadline (1.5× duration) the
+violations fall from 8.7 % to 5.2 % (N = 500 study) while energy rises 15 %. With a looser deadline (1.5× duration) the
 gap to EAH almost disappears.
 
 **Is the RL baseline fair?** It is trained on separate, earlier data; its reward uses the same energy, carbon and risk

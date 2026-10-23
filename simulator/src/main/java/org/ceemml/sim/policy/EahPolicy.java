@@ -3,6 +3,7 @@ package org.ceemml.sim.policy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -71,7 +72,7 @@ public class EahPolicy extends BasePolicy {
     /** Static double-threshold consolidation shared with RLS: overload shedding, then underload evacuation. */
     protected List<Map<String, Object>> consolidate(double[] d, ToDoubleFunction<Vm> estimate, double now) {
         Plan plan = new Plan(hosts.size());
-        Set<DvfsPowerHost> overloaded = new HashSet<>();
+        Set<DvfsPowerHost> overloaded = new LinkedHashSet<>();   // host order: a HashSet of hosts iterates differently per JVM run
         for (DvfsPowerHost h : hosts) {
             if (d[h.getId()] > uMax * h.nominalMips()) {
                 overloaded.add(h);

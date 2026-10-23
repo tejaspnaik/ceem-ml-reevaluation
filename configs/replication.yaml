@@ -59,3 +59,6 @@ sensitivity:                              # supplementary studies (Phase 8.3), G
     deadline_factor:                      # rho in deadline = arrival + rho * duration
       algorithms: [CEEM_ML, EAH]
       values: [1.1, 1.25, 1.5]
+    sleep_power:                          # W per sleeping host; assumption bracket, no verified S3 measurement (A-26)
+      algorithms: [CEEM_ML, EAH]
+      values: [0.0, 5.0, 15.0]

@@ -54,15 +54,18 @@ def test_main_matrix_complete_and_consistent():
     assert np.allclose(main[zones].sum(axis=1), main.energy_kwh, rtol=1e-6)
 
 
-def test_simulator_is_deterministic(tmp_path):
-    (props,) = need("results/raw/runs/demo__google__N100__s0__CEEM_ML/run.properties")
-    text = props.read_text().replace("decision_log=true", "decision_log=false")
+@pytest.mark.parametrize("run_id", ["main__google__N1000__s9__RLS", "main__google__N1000__s9__CEEM_ML"])
+def test_simulator_is_deterministic(tmp_path, run_id):
+    """Heavy runs with several overloaded hosts per tick and RL draws: two fresh JVMs and the stored result agree."""
+    (props,) = need(f"results/raw/runs/{run_id}/run.properties")
+    stored = json.loads((props.parent / "summary.json").read_text())
     out = []
     for k in range(2):
         d = tmp_path / f"r{k}"
         p = tmp_path / f"r{k}.properties"
-        p.write_text("\n".join(l for l in text.splitlines() if not l.startswith("output_dir=")) + f"\noutput_dir={d.as_posix()}\n")
+        p.write_text("\n".join(l for l in props.read_text().splitlines() if not l.startswith("output_dir="))
+                     + f"\noutput_dir={d.as_posix()}\n")
         subprocess.run(["java", "-jar", str(ROOT / "simulator/target/ceem-sim.jar"), str(p)], check=True, capture_output=True)
         out.append(json.loads((d / "summary.json").read_text()))
     for key in ("energy_kwh", "carbon_kg", "sla_violations", "migrations", "avg_util_active"):
-        assert out[0][key] == out[1][key], key
+        assert out[0][key] == out[1][key] == stored[key], key

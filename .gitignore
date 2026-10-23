@@ -10,7 +10,8 @@ data/interim/
 data/processed/
 data/predictions/
 models/
-results/raw/
+results/raw/runs/
+results/raw/dev_probes/
 results/processed/
 
 # Java / CloudSim build

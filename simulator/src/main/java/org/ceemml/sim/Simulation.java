@@ -49,6 +49,7 @@ public final class Simulation {
         CarbonSeries carbon = CarbonSeries.load(Path.of(cfg.str("carbon_file")), windowStartHour);
         CeemDatacenter dc = new CeemDatacenter("ceem-dc", ch, policy, tasks, carbon, List.of(cfg.strs("zones")), cfg);
         CloudSim.startSimulation();
+        dc.accountUntil(tasks.stream().mapToDouble(t -> t.deadline).max().orElse(0));
         policy.onRunEnd();
         return new Result(dc, policy);
     }

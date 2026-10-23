@@ -38,7 +38,7 @@ The Python ⇄ Java hand-off is CSV only (README "Data formats"). Every value is
 | Python | 3.13.3; numpy 2.5.4, pandas 3.1.0, pyarrow 26.0.0, scikit-learn 1.9.1, scipy 1.18.1, torch 2.14.1+cpu, matplotlib 3.11.2, PyYAML 6.0.3, pytest 9.1.1 (all pinned in `requirements.txt`) |
 
 Wall-clock on this machine: data preparation ≈ 2 min (task_events 60 s, task_usage 64 s), predictor training ≈ 25 s,
-RLS training 49 s, 400-run matrix ≈ 5 min and 165 sensitivity runs ≈ 2 min with 6 parallel JVMs (3.9 s per run),
+RLS training 93 s, 400-run matrix ≈ 6 min and 195 sensitivity runs ≈ 3 min with 6 parallel JVMs (5.2 s per run),
 test suites ≈ 1.5 min.
 
 ## 4. Datasets and preprocessing
@@ -142,7 +142,7 @@ improves (Eq. 7 under capacity constraints). Every decision and its reason are l
 | **RLS** (A-62) | measured utilisation + observed current intensity | Q-learning (12 states × 4 heuristics: PABFD, CLEAN, SPREAD, PACK), ε-greedy | EAH's triggers | none |
 | **CEEM-ML** | LSTM + GBR forecasts | min ΔF of Eq. 5 | forecast-based thresholds + objective test | objective rule with SLA constraint |
 
-RLS was trained on 40 training-period windows (ε 1.0 → 0.05, 49 s) and evaluated with ε = 0.05 from the saved
+RLS was trained on 40 training-period windows (ε 1.0 → 0.05, 93 s) and evaluated with ε = 0.05 from the saved
 Q-table (`models/rls_qtable.csv`). Its reward uses the same weighted terms as CEEM-ML, so RLS is a carbon-aware
 learned baseline rather than a straw man; the learned table prefers different actions in different states
 (fig12, `rls_qtable.csv`).
@@ -152,7 +152,7 @@ learned baseline rather than a straw man; the learned table prefers different ac
 Fixed configuration ([`experiment_protocol.md`](experiment_protocol.md)): 4 algorithms × 2 workload sources × N ∈
 {100, 250, 500, 750, 1000} × 10 seeds = **400 runs, all successful** (0 failed, 0 hit the 24 h cap, 0 unfinished tasks).
 A seed fixes the task sample, test window (hours 558 + 12k), host layout and RL exploration, identically for all
-algorithms (paired design). 165 supplementary sensitivity runs (N = 500, 5 seeds) and 4 logged demo runs were also
+algorithms (paired design). 195 supplementary sensitivity runs (N = 500, 5 seeds) and 4 logged demo runs were also
 run. Design iteration used training-period windows only; one early probe on a test window is disclosed in the
 development note of the assumptions register.
 
@@ -173,47 +173,48 @@ Condition means for the smallest and largest load (all conditions: `results/tabl
 | Google, 100 | CEEM-ML | 0.703 | 0.021 | 4.40 | 0.343 | 1.9 | 19 |
 | | EAH | 0.807 | 0.271 | 1.70 | 0.354 | 1.9 | 24 |
 | | SVC | 0.991 | 0.313 | 2.50 | 0.323 | 2.7 | 0 |
-| | RLS | 0.872 | 0.206 | 1.60 | 0.367 | 2.1 | 27 |
-| Google, 1000 | CEEM-ML | 7.566 | 0.560 | 10.34 | 0.420 | 17.9 | 282 |
-| | EAH | 7.371 | 2.337 | 5.82 | 0.475 | 13.5 | 457 |
+| | RLS | 0.855 | 0.212 | 1.30 | 0.379 | 2.0 | 28 |
+| Google, 1000 | CEEM-ML | 7.590 | 0.569 | 10.64 | 0.419 | 18.0 | 287 |
+| | EAH | 7.374 | 2.296 | 5.84 | 0.476 | 13.5 | 469 |
 | | SVC | 9.393 | 3.129 | 10.07 | 0.421 | 20.2 | 0 |
-| | RLS | 7.836 | 1.941 | 5.55 | 0.468 | 15.1 | 505 |
+| | RLS | 7.767 | 2.014 | 5.55 | 0.473 | 15.0 | 488 |
 | Synthetic, 1000 | CEEM-ML | 8.042 | 0.693 | 0.00 | 0.367 | 15.4 | 229 |
 | | EAH | 7.924 | 2.569 | 0.00 | 0.422 | 11.5 | 212 |
 | | SVC | 11.863 | 3.888 | 0.00 | 0.263 | 23.8 | 0 |
-| | RLS | 8.605 | 1.976 | 0.00 | 0.406 | 13.4 | 247 |
+| | RLS | 8.571 | 2.012 | 0.00 | 0.406 | 13.3 | 251 |
 
 Improvement of CEEM-ML (mean of the 10 per-condition values; positive = CEEM-ML better):
 
 | Metric | Paper | vs EAH (primary) | vs SVC | vs RLS |
 |---|---|---|---|---|
-| Energy reduction | 27.9 % | **4.6 %** | **30.6 %** | **12.2 %** |
-| Carbon reduction | 30.6 % | **85.9 %** | **90.1 %** | **82.6 %** |
-| Utilisation improvement | 21.4 % | **−10.3 %** (−4.4 pp) | **+18.7 %** (+5.1 pp) | **−10.0 %** (−4.2 pp) |
-| SLA violation reduction | 17.2 % | **−107.5 %** (≈ 2× more) | **−26.5 %** | **−103.0 %** |
+| Energy reduction | 27.9 % | **4.6 %** | **30.6 %** | **11.8 %** |
+| Carbon reduction | 30.6 % | **85.9 %** | **90.0 %** | **83.0 %** |
+| Utilisation improvement | 21.4 % | **−10.4 %** (−4.4 pp) | **+18.7 %** (+5.1 pp) | **−10.6 %** (−4.4 pp) |
+| SLA violation reduction | 17.2 % | **−112.8 %** (≈ 2× more) | **−28.2 %** | **−125.5 %** |
 | Prediction accuracy | 95.6 % | LSTM 70.6 %, GBR 96.7 % (our definition) | | |
 | RMSE reduction vs. regression | 18.3 % | LSTM −0.5 %, GBR −2.7 % | | |
 
 Reading the results:
 * **Carbon:** far larger than the paper's 30.6 %, and the mechanism is spatial. CEEM-ML runs almost all its load in
   the SE and FR zones (fig13) whose mean intensity is about 15–25× lower than PL or IN-SO. With all hosts in one zone
-  (DE) the reduction against EAH falls to **11.6 %** (sensitivity `carbon_variation`), close to the 12.3 % energy
-  difference in that setting. Removing the carbon weight (β = 0) shrinks it to about 13 % (1.05 kgCO2 vs. 1.20 for EAH,
-  against 0.13 with the default weights).
+  (DE) the reduction against EAH falls to **11.0 %** (sensitivity `carbon_variation`), close to the 12.5 % energy
+  difference in that setting. Removing the carbon weight (β = 0) shrinks it to about 14 % (1.03 kgCO2 vs. 1.21 for EAH,
+  against 0.12 with the default weights).
 * **Energy:** CEEM-ML uses 30.6 % less energy than static consolidation (SVC) — numerically close to the paper's
-  27.9 % — and 12.2 % less than RLS. Against EAH the gain is 4.6 % on average and shrinks with load (Google: 12.9 % at
-  N = 100, −2.6 % at N = 1000). DVFS is the main source of savings (no-DVFS variant: +14 % energy).
+  27.9 % — and 11.8 % less than RLS. Against EAH the gain is 4.6 % on average and shrinks with load (Google: 12.9 % at
+  N = 100, −2.9 % at N = 1000). DVFS is the main source of savings (no-DVFS variant: +15 % energy).
 * **Utilisation:** CEEM-ML keeps more hosts awake than EAH (concentration in 40 clean-zone hosts, a risk term that
   discourages tight packing, and evacuations only when the objective improves) and runs them at lower frequency, so
   utilisation relative to full-frequency capacity is 4.4 pp lower than EAH and 5.1 pp higher than SVC.
-* **SLA:** on the Google trace CEEM-ML violates deadlines about twice as often as EAH and RLS (e.g. 10.3 % vs. 5.8 % at
+* **SLA:** on the Google trace CEEM-ML violates deadlines about twice as often as EAH and RLS (e.g. 10.6 % vs. 5.8 % at
   N = 1000); on the smooth synthetic workload no algorithm violates any deadline. For the baselines, violations are
   concentrated in a few jobs whose tasks arrive together with correlated high CPU use (Google, N = 1000: the three most
-  affected jobs account for 93–97 % of EAH/SVC/RLS violations, ≈ 3.5 of 57 jobs per run). CEEM-ML's violations spread
-  over 7.8 jobs on average (top three: 84 %), consistent with additional DVFS throttling: forecasts under-predict high
-  utilisation, and the full P-state table raises violations from 4.8 % to 8.1 % while saving 12 % energy (sensitivity
+  affected jobs account for 94–98 % of EAH/SVC/RLS violations, ≈ 3.5–3.8 of 57 jobs per run). CEEM-ML's violations spread
+  over 8.3 jobs on average (top three: 83 %), consistent with additional DVFS throttling: forecasts under-predict high
+  utilisation, and the full P-state table raises violations from 5.2 % to 8.7 % while saving 13 % energy (sensitivity
   `dvfs_levels`). The excess consists of moderate slowdowns: with deadline factor 1.5 instead of 1.25 the rates
-  converge (3.2 % vs. 3.0 %).
+  converge (3.5 % vs. 3.0 %).
+* **Sleep power:** with 0 W sleeping hosts (CloudSim's convention) the carbon reduction against EAH in the N = 500 study is 89.7 %; at 5 W per sleeping host it is 54.0 % and at 15 W 28.4 % (energy: 7.3 %, 5.0 %, 3.1 %), because idle hosts in high-intensity zones keep emitting whichever scheduler runs. The size of the carbon result therefore depends strongly on an assumption the paper does not state (sensitivity `sleep_power`; no verified server S3 measurement was found).
 * **Predictors:** neither the 95.6 % accuracy nor the 18.3 % RMSE reduction is reproduced.
 
 ## 14. Statistical evaluation
@@ -223,17 +224,17 @@ tests; `results/tables/statistics.csv`):
 
 | Comparison | Mean improvement (95 % CI) | Holm p (t) | Holm p (Wilcoxon) | d_z | Significant at 0.01 |
 |---|---|---|---|---|---|
-| Energy vs EAH | +4.2 % (2.8 … 5.5) | 1.4e-07 | 1.2e-06 | 0.60 | yes, CEEM-ML better |
-| Energy vs SVC | +29.9 % (28.3 … 31.5) | < 1e-50 | < 1e-16 | 3.62 | yes, better |
-| Energy vs RLS | +11.8 % (10.4 … 13.2) | < 1e-29 | < 1e-16 | 1.71 | yes, better |
-| Carbon vs EAH / SVC / RLS | +84.0 / +89.1 / +80.3 % | < 1e-80 | < 1e-16 | 8.8 / 16.0 / 7.1 | yes, better |
-| Utilisation vs EAH / RLS | −10.3 / −10.0 % | < 1e-30 | < 1e-15 | −1.8 | yes, **worse** |
-| Utilisation vs SVC | +20.1 % (16.4 … 23.8) | 1.1e-17 | 1.8e-12 | 1.08 | yes, better |
-| SLA vs EAH / RLS | −2.1 / −2.0 pp | 4.0e-07 | ~1e-08 | −0.57 | yes, **worse** |
-| SLA vs SVC | −0.57 pp (−1.56 … +0.41) | 0.25 | 0.06 | −0.12 | no |
+| Energy vs EAH | +4.1 % (2.7 … 5.5) | 2.8e-07 | 2.7e-06 | 0.57 | yes, CEEM-ML better |
+| Energy vs SVC | +29.9 % (28.2 … 31.5) | < 1e-50 | < 1e-16 | 3.59 | yes, better |
+| Energy vs RLS | +11.4 % (10.0 … 12.9) | < 1e-27 | < 1e-15 | 1.58 | yes, better |
+| Carbon vs EAH / SVC / RLS | +83.9 / +89.1 / +80.2 % | < 1e-80 | < 1e-16 | 8.7 / 15.8 / 7.0 | yes, better |
+| Utilisation vs EAH / RLS | −10.3 / −10.7 % | < 1e-28 | < 1e-15 | −1.7 | yes, **worse** |
+| Utilisation vs SVC | +20.1 % (16.4 … 23.8) | 1.3e-17 | 2.0e-12 | 1.07 | yes, better |
+| SLA vs EAH / RLS | −2.2 / −2.2 pp | ~2.5e-08 | ~1e-08 | −0.64 | yes, **worse** |
+| SLA vs SVC | −0.66 pp (−1.66 … +0.34) | 0.20 | 0.04 | −0.13 | no |
 
 Normality of the differences is rejected for several comparisons (Shapiro–Wilk), which is why the Wilcoxon test is
-required alongside the t-test. Per condition (n = 10) 40 of 120 t-tests are significant after Holm correction, but the
+required alongside the t-test. Per condition (n = 10) 37 of 120 t-tests are significant after Holm correction, but the
 pre-registered criterion (t **and** Wilcoxon) is met by none: with 10 pairs the smallest exact Wilcoxon p is 0.00195,
 which cannot survive a 120-test Holm adjustment at 0.01. **The paper's p < 0.01 is reproduced for energy and carbon
 reductions against every baseline, but the same tests show significantly worse SLA and utilisation against EAH and RLS.**
@@ -257,7 +258,8 @@ Every figure has its plotted data in `results/figures/data/<name>.csv` and is re
 ## 16. Limitations and discrepancies
 
 * Simulation only: CloudSim abstracts CPU contention, networking and migration; inter-zone migrations cost the same as
-  intra-zone ones; hosts wake instantly and sleep at 0 W (A-26), which favours aggressive consolidation.
+  intra-zone ones; hosts wake instantly and sleep at 0 W (A-26), which favours aggressive consolidation and spatial
+  carbon shifting (at 15 W per sleeping host the carbon reduction against EAH falls from 89.7 % to 28.4 %).
 * The 2011 workload and the 2026 carbon data are aligned artificially (D-05); temporal carbon effects are therefore
   illustrative.
 * Each scenario is a 1-hour arrival window of 100–1000 Google tasks (mean duration ≈ 0.7 h); short tasks make
@@ -305,9 +307,9 @@ D-08 observed (not predicted) intensity for carbon accounting · D-09 baseline i
 | SLA metric (Eq. 9) | Deadline = arrival + 1.25 × duration | `TaskSpec`, `capacityIsRespected…` test | Matched (deadline assumed) |
 | EAH, SVC, RLS baselines | A-60 … A-62, same inputs and constraints | policy classes, unit tests | Partially matched (internals assumed) |
 | PUE | Not computed (IT-only model) | — | Deviated (D-10) |
-| −27.9 % energy | +4.6 % vs EAH, +30.6 % vs SVC, +12.2 % vs RLS | `claims_comparison.csv` | Partially matched (vs SVC only) |
-| −30.6 % carbon | +85.9 % / +90.1 % / +82.6 % (11.6 % in a single zone) | `claims_comparison.csv`, `sensitivity.csv` | Deviated (much larger; spatial shifting) |
-| +21.4 % utilisation | −10.3 % vs EAH, +18.7 % vs SVC, −10.0 % vs RLS | `claims_comparison.csv` | Not reproduced vs EAH/RLS; close vs SVC |
+| −27.9 % energy | +4.6 % vs EAH, +30.6 % vs SVC, +11.8 % vs RLS | `claims_comparison.csv` | Partially matched (vs SVC only) |
+| −30.6 % carbon | +85.9 % / +90.0 % / +83.0 % (11.0 % in a single zone; 28.4 % with 15 W sleep power) | `claims_comparison.csv`, `sensitivity.csv` | Deviated (much larger under 0 W sleep; spatial shifting) |
+| +21.4 % utilisation | −10.4 % vs EAH, +18.7 % vs SVC, −10.6 % vs RLS | `claims_comparison.csv` | Not reproduced vs EAH/RLS; close vs SVC |
 | −17.2 % SLA violations | about twice as many violations as EAH/RLS (Google); none on synthetic | `claims_comparison.csv`, fig03 | Not reproduced (opposite direction) |
 | 95.6 % prediction accuracy | 70.6 % (workload), 96.7 % (carbon) under our definition | `predictor_metrics.csv` | Unresolved (no definition in paper) |
 | −18.3 % RMSE vs. standalone regression | −0.5 % (LSTM), −2.7 % (GBR) | `predictor_metrics.csv` | Not reproduced |
@@ -320,21 +322,22 @@ D-08 observed (not predicted) intensity for carbon accounting · D-09 baseline i
 python -m venv .venv; .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\scripts\download_google_trace.ps1          # skip if data\raw\google_* already exist (42 GB)
 # place the five carbon CSVs in data\raw\carbon\<ZONE>.csv (format in docs\dataset_report.md)
-.\experiments\run_all.ps1                     # build, verify, data, training, 565 runs, statistics, figures, tests
+.\experiments\run_all.ps1                     # build, verify, data, training, 595 runs, statistics, figures, tests
 ```
 
 or step by step: `scripts\build_simulator.ps1`, `scripts\verify_environment.ps1`, `scripts\prepare_data.ps1`,
 `scripts\train_models.ps1`, `scripts\run_simulations.ps1`, `scripts\evaluate_results.ps1`,
 `.venv\Scripts\python.exe -m pytest tests`. All seeds are fixed; the simulator is deterministic for a given
-`run.properties` (tested), so rerunning reproduces `runs.csv` exactly.
+`run.properties` (a test reruns two heavy runs in fresh JVMs against the stored results), so rerunning reproduces
+`runs.csv` exactly.
 
 ## 19. Potential follow-up experiments
 
 1. A forecast-aware DVFS controller with quantile (not Gaussian) error models, or an LSTM trained with a
    high-utilisation-weighted or quantile loss, to test whether the SLA cost of DVFS can be removed.
 2. Inter-zone network cost and latency limits on placement and migration, which would temper spatial carbon shifting.
-3. Non-zero sleep power and wake-up latency (e.g. S3 measurements) to check how much consolidation gains depend on
-   them.
+3. Measured S3 sleep power and wake-up latency of real servers, replacing the 0 / 5 / 15 W bracket of the
+   `sleep_power` study.
 4. Temporal shifting (deferring flexible batch tasks to low-carbon hours), which the paper's notation allows but does
    not describe.
 5. Longer co-temporal workload and carbon data (e.g. Google 2019 trace with matching-year intensity) and per-region

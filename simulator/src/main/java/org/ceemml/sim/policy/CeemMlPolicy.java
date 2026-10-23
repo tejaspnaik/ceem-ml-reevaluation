@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -102,7 +103,7 @@ public final class CeemMlPolicy extends BasePolicy {
         Plan plan = new Plan(hosts.size());
 
         // 1. expected overload: shed VMs (smallest RAM first) to the hosts with the lowest dF
-        Set<DvfsPowerHost> overloaded = new HashSet<>();
+        Set<DvfsPowerHost> overloaded = new LinkedHashSet<>();   // host order: a HashSet of hosts iterates differently per JVM run
         for (DvfsPowerHost h : hosts) {
             if (d[h.getId()] > uMax * h.nominalMips()) {
                 overloaded.add(h);

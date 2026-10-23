@@ -25,6 +25,15 @@ class SimulatorTest {
     }
 
     @Test
+    void sleepPowerIsAccountedUntilTheLatestDeadline() throws Exception {
+        // deadline 1.25 x 600 = 750 s. PL host: 125 W for 600 s + 10 W asleep for 150 s; SE host: 10 W asleep for 750 s
+        Map<String, Object> s = summary("SVC", List.of("t0,0,600,2,2048,0.5;0.5,0.25;0.5"), Map.of("p_sleep", "10"));
+        assertEquals((125.0 * 600 + 10 * 150 + 10 * 750) / 3.6e6, (double) s.get("energy_kwh"), 1e-12);
+        assertEquals(((125.0 * 600 + 10 * 150) * 600 + 10 * 750 * 20) / 3.6e6 / 1e3, (double) s.get("carbon_kg"), 1e-12);
+        assertEquals(600.0, (double) s.get("makespan_s"), 0.2);                // makespan is not stretched
+    }
+
+    @Test
     void dvfsPowerLevelsAndStateTransitions() {
         DvfsPowerHost h = DvfsPowerHost.create(0, "T", "PL", 4, 1000, 8192, 1_000_000, 1_000_000, 100, 200, 5,
                 new double[]{1.0, 0.5}, new double[]{1.0, 0.8});
