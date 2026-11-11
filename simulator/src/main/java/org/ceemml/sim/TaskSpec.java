@@ -23,8 +23,10 @@ public final class TaskSpec {
     final double[] uHat;
     final double tail;
     public final double deadline;
+    public final boolean flexible;
 
     public double start = -1;
+    public boolean released;
     public double finish = Double.NaN;
     public int startWin = -1;
     public int migrations;
@@ -32,6 +34,11 @@ public final class TaskSpec {
 
     public TaskSpec(int index, String id, double arrival, double duration, int vcpus, int ramMb, double[] u,
                     double[] uHat, double deadlineFactor) {
+        this(index, id, arrival, duration, vcpus, ramMb, u, uHat, deadlineFactor, false);
+    }
+
+    public TaskSpec(int index, String id, double arrival, double duration, int vcpus, int ramMb, double[] u,
+                    double[] uHat, double deadlineFactor, boolean flexible) {
         this.index = index;
         this.id = id;
         this.arrival = arrival;
@@ -42,6 +49,7 @@ public final class TaskSpec {
         this.uHat = uHat;
         this.tail = Arrays.stream(u).average().orElse(u[0]);
         this.deadline = arrival + deadlineFactor * duration;
+        this.flexible = flexible;
     }
 
     /** CPU utilisation the task demands in its r-th window; the trace mean once the trace has ended. */
@@ -84,7 +92,7 @@ public final class TaskSpec {
         return !finished() || finish > deadline + 1e-6;
     }
 
-    /** Reads data/processed/scenarios/<id>.csv: task_id,arrival_s,duration_s,vcpus,ram_mb,u,u_hat. */
+    /** Reads data/processed/scenarios/<id>.csv: task_id,arrival_s,duration_s,vcpus,ram_mb,u,u_hat[,flex]. */
     public static List<TaskSpec> load(Path file, double deadlineFactor) throws IOException {
         List<TaskSpec> out = new ArrayList<>();
         try (BufferedReader r = Files.newBufferedReader(file)) {
@@ -95,7 +103,8 @@ public final class TaskSpec {
             for (String line; (line = r.readLine()) != null; ) {
                 String[] c = line.split(",");
                 out.add(new TaskSpec(out.size(), c[0], Double.parseDouble(c[1]), Double.parseDouble(c[2]),
-                        Integer.parseInt(c[3]), Integer.parseInt(c[4]), series(c[5]), series(c[6]), deadlineFactor));
+                        Integer.parseInt(c[3]), Integer.parseInt(c[4]), series(c[5]), series(c[6]), deadlineFactor,
+                        c.length > 7 && c[7].equals("1")));
             }
         }
         return out;

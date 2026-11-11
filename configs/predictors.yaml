@@ -25,3 +25,4 @@ gbr:                                      # Eq. 2
   subsample: 0.8
   loss: squared_error
   seed: 42
+  horizons: 1                             # direct models for C(h+1) .. C(h+horizons) (A-76; profile main: 24)

@@ -2,7 +2,10 @@
 
 Each target is scored on its 20 % test split with models fitted only on the training split:
   workload  (10,000-sample set): LSTM vs. persistence (last value) vs. linear regression on the same 12 lags
-  carbon    (hourly, 5 zones):   GBR  vs. persistence (C(h))        vs. linear regression on the same features
+  carbon    (hourly, 5 zones):   GBR  vs. persistence (C(h)) vs. seasonal naive (C(h-23), same hour yesterday)
+                                 vs. linear regression on the same features
+  carbon, horizons 1..H (if gbr.horizons > 1, A-76): GBR vs. persistence vs. seasonal naive C(h+k-24)
+                                 -> results/tables/carbon_horizons.csv
 Accuracy (%) = 100 * (1 - sum|y - y_hat| / sum|y|)  — our definition; the paper gives none (A-16).
 
 Outputs: results/tables/predictor_metrics.csv + .md, results/processed/pred_{lstm,gbr}_test.csv
@@ -33,6 +36,23 @@ def load_lstm(models):
     return m.eval(), ck["seq_len"]
 
 
+def horizons(cfg, g, res):
+    """Held-out error of the direct k-hour-ahead models (target hour >= split) against persistence and C(h+k-24)."""
+    if len(g.get("ahead", {})) <= 1:
+        return
+    carbon = pd.read_csv(path(cfg, "processed") / "carbon_hourly.csv")
+    ci = carbon.pivot(index="hour", columns="zone", values="ci")
+    rows = []
+    for k, m in g["ahead"].items():
+        cf = features(carbon, cfg["predictors"]["gbr"], k).dropna()
+        cte = cf[cf.hour + k >= split_hour(cfg)]
+        snaive = np.array([ci.at[h + k - 24, z] for h, z in zip(cte.hour, cte.zone)])
+        for name, p in {"GBR": m.predict(cte[g["features"]]), "Persistence": cte.ci_lag0.to_numpy(),
+                        "Seasonal naive (24 h)": snaive}.items():
+            rows.append({"horizon_h": k, "model": name, **scores(cte.target.to_numpy(), p)})
+    pd.DataFrame(rows).round(4).to_csv(res / "tables" / "carbon_horizons.csv", index=False)
+
+
 def main():
     cfg = load_config()
     models, res = path(cfg, "models"), path(cfg, "results")
@@ -58,11 +78,14 @@ def main():
     assert cols == g["features"], "feature mismatch between training and evaluation"
     ctr, cte = cf[cf.hour + 1 < split_hour(cfg)], cf[cf.hour + 1 >= split_hour(cfg)]
     preds = {"GBR": g["model"].predict(cte[cols]), "Persistence": cte.ci_lag0.to_numpy(),
+             "Seasonal naive (24 h)": cte.ci_lag23.to_numpy(),
              "Linear regression": LinearRegression().fit(ctr[cols], ctr.target).predict(cte[cols])}
     for name, p in preds.items():
         rows.append({"target": "carbon intensity (gCO2/kWh)", "model": name, **scores(cte.target.to_numpy(), p)})
     pd.DataFrame({"hour": cte.hour + 1, "zone": cte.zone, "y": cte.target,
                   **{k.lower().replace(" ", "_"): v for k, v in preds.items()}}).to_csv(res / "processed" / "pred_gbr_test.csv", index=False)
+
+    horizons(cfg, g, res)
 
     t = pd.DataFrame(rows)
     for target, grp in t.groupby("target"):

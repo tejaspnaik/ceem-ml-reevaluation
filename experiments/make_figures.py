@@ -25,10 +25,15 @@ CFG = load_config()
 RES = path(CFG, "results")
 FIG, DATA = RES / "figures", RES / "figures" / "data"
 SURFACE, INK, INK2, MUTED, GRID, AXIS = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
-ALGS = ["CEEM_ML", "EAH", "SVC", "RLS"]
-COLOR = {"CEEM_ML": "#2a78d6", "EAH": "#eb6834", "SVC": "#1baf7a", "RLS": "#eda100"}
-LABEL = {"CEEM_ML": "CEEM-ML", "EAH": "EAH", "SVC": "SVC", "RLS": "RLS"}
-SOURCE = {"google": "Google Cluster Trace 2011", "synthetic": "Synthetic Poisson workload"}
+ALGS = CFG["replication"]["experiment"]["algorithms"]
+BASELINES = [a for a in ALGS if a != "CEEM_ML"]
+SOURCES = CFG["replication"]["experiment"]["sources"]
+# fixed slot per algorithm (validated 8-slot categorical palette, light surface)
+COLOR = {"CEEM_ML": "#2a78d6", "EAH": "#eb6834", "SVC": "#1baf7a", "RLS": "#eda100", "NPA": "#e87ba4",
+         "DVFS_ONLY": "#008300", "LR_MMT": "#6250d6", "GREEDY_MIN_CI": "#e34948"}
+LABEL = {"CEEM_ML": "CEEM-ML", "EAH": "EAH", "SVC": "SVC", "RLS": "RLS", "NPA": "NPA", "DVFS_ONLY": "DVFS-only",
+         "LR_MMT": "LR-MMT", "GREEDY_MIN_CI": "greedy min-CI"}
+SOURCE = {"google": f"Google Cluster Trace {CFG['replication']['trace']}", "synthetic": "Synthetic Poisson workload"}
 METRIC = {"energy_kwh": ("Total energy (kWh)", 1), "carbon_kg": ("Carbon emissions (kgCO2)", 1),
           "sla_violation_pct": ("SLA violation rate (% of tasks)", 1), "avg_util_active": ("Average utilisation of powered-on hosts (%)", 100),
           "wh_per_task": ("Energy per completed task (Wh)", 1)}
@@ -73,8 +78,9 @@ def end_labels(ax, ends):
 def lines_vs_tasks(main, metric, name, caption):
     label, scale = METRIC[metric]
     rows = []
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=False)
-    for ax, src in zip(axes, ["google", "synthetic"]):
+    fig, axes = plt.subplots(1, len(SOURCES), figsize=(5 * len(SOURCES), 3.6), sharey=False, squeeze=False)
+    axes = axes[0]
+    for ax, src in zip(axes, SOURCES):
         ends = []
         for alg in ALGS:
             g = main[(main.source == src) & (main.algorithm == alg)].groupby("n_tasks")[metric]
@@ -87,12 +93,22 @@ def lines_vs_tasks(main, metric, name, caption):
         ax.set_xlabel("Tasks in the 1-hour arrival window")
         ax.set_ylabel(label)
         ax.set_xticks(CFG["replication"]["experiment"]["task_counts"])
-        ax.set_ylim(bottom=0)
+        means = pd.concat(rows[-len(ALGS):])["mean"]
+        if means.min() > 0 and means.max() / means.min() > 20:   # always-on baselines would flatten the others
+            ax.set_yscale("log")
+            ax.set_ylabel(f"{label}, log scale")
+        else:
+            ax.set_ylim(bottom=0)
         if all(abs(y) < 1e-12 for _, y in ends) and main[main.source == src][metric].abs().max() == 0:
             ax.set_ylim(0, 1)
             ax.text(0.5, 0.5, "0 in every run, all algorithms", transform=ax.transAxes, ha="center", va="center", color=INK2)
-        end_labels(ax, ends)
-    axes[0].legend(loc="upper left")
+        if len(ends) <= 4:                       # more series: legend only
+            end_labels(ax, ends)
+    if len(ALGS) > 4:                            # many series: legend beside the last panel, clear of the lines
+        axes[-1].legend(loc="upper left", bbox_to_anchor=(1.02, 1))
+        fig.set_size_inches(fig.get_size_inches()[0] + 1.6, fig.get_size_inches()[1])
+    else:
+        axes[0].legend(loc="upper left")
     fig.tight_layout(rect=(0, 0.05, 0.96, 1), w_pad=5)
     save(fig, name, pd.concat(rows)[["source", "algorithm", "n_tasks", "mean", "ci_low", "ci_high", "n"]], caption)
 
@@ -158,10 +174,10 @@ def fig_predictions():
 
 
 def fig_paired(pairs):
-    fig, axes = plt.subplots(1, 4, figsize=(13, 3.6))
+    fig, axes = plt.subplots(1, 4, figsize=(13 + 1.2 * (len(BASELINES) - 3), 3.6))
     rows = []
     for ax, m in zip(axes, ["energy_kwh", "carbon_kg", "sla_violation_pct", "avg_util_active"]):
-        for i, b in enumerate(["EAH", "SVC", "RLS"]):
+        for i, b in enumerate(BASELINES):
             d = pairs[(pairs.metric == m) & (pairs.baseline == b)]
             v = (d["diff"] if m == "sla_violation_pct" else d.rel_diff_pct).dropna().to_numpy()
             bp = ax.boxplot(v, positions=[i], widths=0.45, patch_artist=True, showfliers=True,
@@ -174,15 +190,15 @@ def fig_paired(pairs):
             rows.append({"metric": m, "baseline": b, "n": len(v), "mean": mean, "ci_low": lo, "ci_high": hi,
                          "median": np.median(v), "q1": np.percentile(v, 25), "q3": np.percentile(v, 75)})
         ax.axhline(0, color=INK2, lw=0.8)
-        ax.set_xticks(range(3), ["vs EAH", "vs SVC", "vs RLS"])
+        ax.set_xticks(range(len(BASELINES)), [f"vs {LABEL[b]}" for b in BASELINES], rotation=30 if len(BASELINES) > 3 else 0)
         ax.grid(axis="x", visible=False)
         unit = "percentage points" if m == "sla_violation_pct" else "% of baseline"
         ax.set_ylabel(f"CEEM-ML improvement ({unit})")
         ax.set_title(METRIC[m][0].split(" (")[0], loc="left")
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     save(fig, "fig08_paired_improvements", pd.DataFrame(rows),
-         "Seed-paired improvements of CEEM-ML (positive = better) over all 100 pairs per baseline (2 sources x 5 sizes x "
-         "10 seeds): box = quartiles, dot and bar = mean with 95 % CI. Tests in results/tables/statistics.csv.")
+         f"Seed-paired improvements of CEEM-ML (positive = better) over all {rows[0]['n']} pairs per baseline (sources x "
+         "sizes x seeds): box = quartiles, dot and bar = mean with 95 % CI. Tests in results/tables/statistics.csv.")
 
 
 def fig_tradeoff(imp):
@@ -193,10 +209,10 @@ def fig_tradeoff(imp):
     wide = wide.join(sla[["baseline_mean", "ceem_mean"]].rename(columns={"baseline_mean": "sla_baseline_pct", "ceem_mean": "sla_ceem_pct"}),
                      on=["source", "n_tasks", "baseline"])
     wide["sla_change_pp"] = wide.sla_ceem_pct - wide.sla_baseline_pct
-    fig, axes = plt.subplots(2, 3, figsize=(12, 6.4), sharex="col")
+    fig, axes = plt.subplots(2, len(BASELINES), figsize=(4 * len(BASELINES), 6.4), sharex="col", squeeze=False)
     marker = {"google": "o", "synthetic": "^"}
-    for j, b in enumerate(["EAH", "SVC", "RLS"]):
-        for src in ["google", "synthetic"]:
+    for j, b in enumerate(BASELINES):
+        for src in SOURCES:
             s = wide[(wide.baseline == b) & (wide.source == src)]
             for i, (ycol, ylabel) in enumerate([("carbon_kg", "Carbon reduction (%)"), ("sla_change_pp", "SLA violation change (pp, + = worse)")]):
                 ax = axes[i, j]
@@ -206,7 +222,7 @@ def fig_tradeoff(imp):
         for i in range(2):
             axes[i, j].axhline(0, color=INK2, lw=0.8)
             axes[i, j].axvline(0, color=INK2, lw=0.8)
-        axes[0, j].set_title(f"CEEM-ML vs {b}", loc="left")
+        axes[0, j].set_title(f"CEEM-ML vs {LABEL[b]}", loc="left")
         axes[1, j].set_xlabel("Energy reduction (%)")
     axes[0, 0].legend(loc="lower left", title="Marker = workload, size = tasks", title_fontsize=8)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
@@ -220,7 +236,7 @@ def fig_zone_energy(main):
     ramp = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#0d366b"]       # ordinal blue: cleaner -> dirtier zone
     n_max = max(CFG["replication"]["experiment"]["task_counts"])
     s = main[(main.source == "google") & (main.n_tasks == n_max)].groupby("algorithm")[[f"energy_kwh_{z}" for z in zones]].mean().loc[ALGS]
-    fig, ax = plt.subplots(figsize=(8, 2.8))
+    fig, ax = plt.subplots(figsize=(8, 1.2 + 0.4 * len(s)))
     left = np.zeros(len(s))
     for z, c in zip(zones, ramp):
         v = s[f"energy_kwh_{z}"].to_numpy()
@@ -230,10 +246,10 @@ def fig_zone_energy(main):
     ax.invert_yaxis()
     ax.set_xlabel(f"Mean energy per run (kWh), Google trace, {n_max} tasks")
     ax.grid(axis="y", visible=False)
-    ax.legend(ncol=5, loc="upper center", bbox_to_anchor=(0.5, 1.22), title="Zone (ordered by mean carbon intensity, cleanest first)", title_fontsize=8)
+    ax.legend(ncol=5, loc="lower center", bbox_to_anchor=(0.5, 1.0), title="Zone (ordered by mean carbon intensity, cleanest first)", title_fontsize=8)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     save(fig, "fig13_energy_by_zone", s.reset_index(), "Where the energy was consumed: carbon-aware placement moves load to "
-         "the low-intensity zones (SE, FR) rather than reducing energy itself.")
+         f"the low-intensity zones ({', '.join(zones[:2])}) rather than reducing energy itself.")
 
 
 def label_of(v):
@@ -242,7 +258,8 @@ def label_of(v):
 
 
 def fig_sensitivity(runs):
-    sens = runs[(runs.status == "ok") & runs.config_id.str.startswith("sens_")]
+    sens = runs[(runs.status == "ok") & runs.config_id.str.startswith("sens_")
+                & ~runs.study.isin(["temporal_shift", "shift_time_of_day"])]   # two-factor: fig14 / sensitivity.csv
     studies = CFG["replication"]["sensitivity"]["studies"]
     for study, s in sens.groupby("study"):
         values = [label_of(v) for v in studies[study]["values"]]          # configured (natural) order
@@ -267,6 +284,40 @@ def fig_sensitivity(runs):
         fig.tight_layout(rect=(0, 0.06, 1, 0.95))
         save(fig, f"fig11_sensitivity_{study}", pd.concat(rows), f"Supplementary one-factor study ({src}, N = 500): mean of "
              "the same 5 seeds for every value, so differences between values are paired; spread and CIs in the data file.")
+
+
+def fig_shift_time_of_day(runs):
+    """Seed-paired effect of temporal shifting (on - off) per window start time of day, one series per zone set."""
+    s = runs[(runs.status == "ok") & (runs.study == "shift_time_of_day")].copy()
+    s["shift"] = s.value.str.contains("True")
+    s["zones"] = np.where(s.value.str.contains("all"), "all zones", s.value.str.split("-").str[2:-1].str.join("-"))
+    s["offset"] = s.value.str.split("-").str[-1].astype(int)
+    k = ["zones", "offset", "seed"]
+    j = s[s["shift"]].merge(s[~s["shift"]], on=k, suffixes=("", "_off")).set_index(k)
+    j["carbon_pct"] = 100 * (j.carbon_kg / j.carbon_kg_off - 1)
+    j["sla_pp"] = j.sla_violation_pct - j.sla_violation_pct_off
+    starts = {o: "/".join(f"{(3 + w + o) % 24:02d}" for w in sorted({test_windows(CFG)[0] % 24, test_windows(CFG)[1] % 24}))
+              for o in sorted(j.index.get_level_values("offset").unique())}
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.4))
+    rows = []
+    for ax, (m, ylabel) in zip(axes, [("carbon_pct", "Carbon change, shifting on vs off (%)"),
+                                      ("sla_pp", "SLA violation change (pp, + = worse)")]):
+        for i, (z, g) in enumerate(j.groupby(level="zones")):
+            st = pd.DataFrame([(o, *ci(v[m])) for o, v in g.groupby(level="offset")], columns=["offset", "mean", "ci_low", "ci_high"])
+            x = np.arange(len(st)) + (i - 0.5) * 0.3
+            c = COLOR["CEEM_ML"] if z == "all zones" else COLOR["EAH"]
+            ax.bar(x, st["mean"], width=0.28, color=c, label=z, edgecolor=SURFACE, linewidth=1)
+            ax.errorbar(x, st["mean"], yerr=[st["mean"] - st.ci_low, st.ci_high - st["mean"]], fmt="none", ecolor=INK2, elinewidth=1, capsize=2)
+            rows.append(st.assign(metric=m, zones=z, start_utc=st.offset.map(starts)))
+        ax.axhline(0, color=INK2, lw=0.8)
+        ax.set_xticks(range(len(starts)), [f"{v} UTC" for v in starts.values()])
+        ax.set(xlabel="Window start, hour of day (same tasks, carbon replayed later)", ylabel=ylabel)
+        ax.grid(axis="x", visible=False)
+    axes[0].legend(loc="lower left")
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    save(fig, "fig14_shift_time_of_day", pd.concat(rows), "Temporal shifting by time of day (CEEM-ML, deadline 2 x runtime, "
+         "N = 500): mean of 5 seed-paired differences with 95 % CI. Each start time pairs two window hours; the carbon "
+         "series is replayed 0-9 h later than the tasks, so these runs are not co-temporal (A-78). Bars at 0: no task deferred.")
 
 
 def fig_rls(curve_file):
@@ -299,6 +350,8 @@ def main():
     fig_tradeoff(pd.read_csv(RES / "tables" / "improvements.csv"))
     fig_zone_energy(main_runs)
     fig_sensitivity(runs)
+    if (runs.study == "shift_time_of_day").any():
+        fig_shift_time_of_day(runs)
     curve = RES / "raw" / "rls_training" / "training_curve.csv"
     if curve.exists():
         fig_rls(curve)

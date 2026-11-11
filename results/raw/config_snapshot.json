@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-10-22T21:02:05",
+  "timestamp": "2026-10-23T18:42:36",
   "python": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
   "platform": "Windows-11-10.0.26100-SP0",
   "java": "openjdk version \"17.0.20.1\" 2026-08-18",
@@ -10,6 +10,7 @@
         "raw_task_events": "data/raw/google_task_events/task_events",
         "raw_task_usage": "data/raw/google_trace",
         "raw_carbon": "data/raw/carbon",
+        "raw_google2019": "data/raw/google2019/2019.csv",
         "interim": "data/interim",
         "processed": "data/processed",
         "predictions": "data/predictions",
@@ -299,6 +300,10 @@
         },
         "pool_tasks_per_window": 1500,
         "usage_workers": 6
+      },
+      "google2019": {
+        "cell": "a",
+        "axis_origin_utc": "2019-05-02T03:00:00+00:00"
       },
       "carbon": {
         "zones": [

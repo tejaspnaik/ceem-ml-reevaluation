@@ -17,8 +17,14 @@ ceem_ml:                                  # A-33, A-34
   lambda: 0.1
   adaptive_weights: true
   p_ref_w: 240.0
+  temporal_shift: false                   # A-74: defer delay-tolerant tasks to cleaner hours (profile main: true)
+  shift_min_gain: 0.05                    # defer only if the run's forecast intensity is >= 5 % lower than now
   dvfs_rule: objective                    # objective (A-36) | threshold (sensitivity: SLA-blind P-state rule)
                                           # forecast-error sigma for throttle risk = LSTM validation RMSE (models/lstm_meta.json)
+
+lr:                                       # LR-MMT overload detection (A-75; Beloglazov & Buyya 2012 values)
+  window: 10                              # utilisation history length (300 s windows)
+  safety: 1.2                             # overloaded if safety x predicted utilisation >= 1
 
 rls:                                      # A-62
   learning_rate: 0.1

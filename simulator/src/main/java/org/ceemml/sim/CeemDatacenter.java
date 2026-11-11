@@ -77,6 +77,11 @@ public final class CeemDatacenter extends PowerDatacenter {
     private double migrationSeconds;
     private double migrationEnergyJ;
     private boolean capped;
+    private int deferred;
+    private double deferredSeconds;
+    private long decisionNs;
+    private long decisionMaxNs;
+    private int ticks;
 
     public CeemDatacenter(String name, DatacenterCharacteristics characteristics, BasePolicy policy,
                           List<TaskSpec> tasks, CarbonSeries carbon, List<String> zones, SimConfig cfg) throws Exception {
@@ -103,6 +108,9 @@ public final class CeemDatacenter extends PowerDatacenter {
         utilSec = new double[n];
         freqSec = new double[n];
         for (int i = 0; i < n; i++) {
+            if (!sleepEmpty) {
+                hosts.get(i).wake();      // no power management: every host is on from the start (NPA, DVFS-only)
+            }
             if (hosts.get(i).getId() != i) {
                 throw new IllegalArgumentException("host ids must equal their list position");
             }
@@ -182,7 +190,13 @@ public final class CeemDatacenter extends PowerDatacenter {
             case TASK_ARRIVAL -> {
                 advance(now);
                 TaskSpec t = (TaskSpec) ev.getData();
-                if (!tryStart(t, now)) {
+                double release = t.released ? now : policy.releaseTime(t, now);
+                t.released = true;
+                if (release > now + 1e-6) {
+                    deferred++;
+                    deferredSeconds += release - now;
+                    send(getId(), release - now, TASK_ARRIVAL, t);   // arrives again, released, at its chosen start
+                } else if (!tryStart(t, now)) {
                     waiting.addLast(t);
                 }
                 settle(now);
@@ -199,7 +213,13 @@ public final class CeemDatacenter extends PowerDatacenter {
     private void onTick(double now) {
         advance(now);
         int before = getMigrationCount();
-        for (Map<String, Object> m : policy.onTick(now)) {
+        long t0 = System.nanoTime();
+        List<Map<String, Object>> moves = policy.onTick(now);
+        long dt = System.nanoTime() - t0;
+        decisionNs += dt;
+        decisionMaxNs = Math.max(decisionMaxNs, dt);
+        ticks++;
+        for (Map<String, Object> m : moves) {
             startMigration(m, now);
         }
         for (Iterator<TaskSpec> it = waiting.iterator(); it.hasNext(); ) {
@@ -438,6 +458,10 @@ public final class CeemDatacenter extends PowerDatacenter {
         s.put("migration_time_s", migrationSeconds);
         s.put("migration_energy_est_kwh", migrationEnergyJ / 3.6e6);
         s.put("wakeups", hosts.stream().mapToInt(h -> h.wakeups).sum());
+        s.put("tasks_deferred", deferred);
+        s.put("mean_deferral_s", deferred == 0 ? 0.0 : deferredSeconds / deferred);
+        s.put("decision_ms_mean", ticks == 0 ? 0.0 : decisionNs / 1e6 / ticks);
+        s.put("decision_ms_max", decisionMaxNs / 1e6);
         s.put("wh_per_task", finished == 0 ? Double.NaN : energy * 1000 / finished);
         s.put("gco2_per_task", finished == 0 ? Double.NaN : carbonKg * 1000 / finished);
         for (String z : zones) {

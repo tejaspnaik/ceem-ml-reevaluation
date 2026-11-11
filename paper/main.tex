@@ -1,0 +1,352 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Where Do the Savings Come From? A Controlled Re-Evaluation of Machine-Learning-Driven Carbon-Aware VM Consolidation}
+
+\author{\IEEEauthorblockN{Tejas Pnaik}
+\IEEEauthorblockA{\textit{Department, Institution (to be completed)}\\
+City, Country\\
+l023tejaspn@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Machine-learning (ML) schedulers for green cloud data centres are often credited with large energy and carbon
+savings, but the share due to the learned forecasts, rather than to consolidation, frequency scaling or the
+choice of where load runs, is rarely measured. We re-implement CEEM-ML, a recently proposed scheduler that couples
+an LSTM workload forecaster and a gradient-boosting carbon-intensity forecaster with carbon-aware placement,
+consolidation and DVFS, in CloudSim~5.0, and evaluate it against seven baselines on Google 2019 per-task traces
+with co-temporal hourly carbon intensity for five North-American grid zones (400 seed-paired runs, plus 435
+ablation and sensitivity runs). CEEM-ML uses 12.9\,\% less energy and emits 88.9\,\% less carbon than an
+energy-aware consolidation heuristic, but a greedy rule that places every VM in the zone with the cleanest forecast
+already cuts carbon by 86.5\,\%. Ablations attribute the energy saving to DVFS (without it,
+CEEM-ML matches the heuristic) and the carbon saving to spatial placement; replacing both learned forecasters by
+persistence changes energy by only 1.9\,\% and carbon by 3.1\,\%, and neither model beats linear regression in
+forecast error. The carbon reduction falls from 95\,\% to 13--20\,\% when sleeping hosts draw 15\,W or all hosts
+share one grid zone. Learned forecasts are therefore not the main source of the savings, and reported gains of
+carbon-aware schedulers should be accompanied by forecast and component ablations and stated power assumptions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+carbon-aware scheduling, VM consolidation, DVFS, workload forecasting, LSTM, cloud simulation, reproducibility
+\end{IEEEkeywords}
+
+\section{Introduction}
+Data centres consumed about 1\,\% of global electricity in 2018~\cite{masanet2020}, and the carbon emitted per
+kilowatt-hour varies by an order of magnitude between grid regions and hours. Two families of techniques reduce the
+resulting footprint: \emph{energy-aware} consolidation and frequency scaling, which lower the energy drawn for a
+given load~\cite{beloglazov2012}, and \emph{carbon-aware} scheduling, which moves load in space or time towards
+cleaner electricity~\cite{radovanovic2023,wiesner2021}. Recent proposals combine both with learned forecasts of
+workload and carbon intensity. CEEM-ML~\cite{santhiya2026} is a representative example: an LSTM forecasts
+workload, gradient-boosting regression (GBR) forecasts carbon intensity, and a scheduler minimises a weighted
+energy--carbon--SLA objective through placement, consolidation and DVFS. It reports, in CloudSim~5.0, 27.9\,\% less
+energy, 30.6\,\% less carbon, 21.4\,\% higher utilisation and 17.2\,\% fewer SLA violations than heuristic
+schedulers, with 95.6\,\% forecast accuracy.
+
+Such results combine several mechanisms, and the original evaluation does not separate them: it reports no
+hyper-parameters, seeds, ablations or forecast baselines. Whether the learned forecasts are responsible for the
+savings, or whether a simple rule would obtain them, therefore remains open. This matters because ML forecasters
+add training, data and maintenance cost, and because simulated savings depend on modelling assumptions that
+papers seldom state.
+
+\textbf{Research question.} \emph{Which components of an ML-driven carbon-aware consolidation scheduler produce its
+energy and carbon savings, and how robust are those savings to unstated modelling assumptions?}
+
+\textbf{Contributions.}
+(i)~An open, documented re-implementation of CEEM-ML in CloudSim~5.0 with seven baselines, including the classic
+LR-MMT consolidation policy~\cite{beloglazov2012} and a greedy cleanest-zone rule, evaluated on Google 2019
+per-task traces with co-temporal carbon data.
+(ii)~A forecast ablation (learned vs.\ persistence vs.\ perfect forecasts) and a component ablation (DVFS, carbon
+weight, zone diversity) that attribute the energy saving to DVFS and the carbon saving to spatial placement.
+(iii)~A sensitivity analysis showing that sleep-state power and grid-zone diversity, both unstated in the original
+work, change the carbon reduction by a factor of five or more.
+(iv)~A check of each reported claim with seed-paired, multiplicity-corrected tests.
+
+\section{Related Work and Research Gap}
+\textbf{Energy-aware consolidation.} Beloglazov and Buyya~\cite{beloglazov2012} established dynamic VM
+consolidation with overload detection (e.g., local regression, LR), minimum-migration-time selection (MMT) and
+power-aware best-fit placement in CloudSim~\cite{calheiros2011}; their policies remain standard baselines. DVFS
+complements consolidation by lowering the power of hosts that stay on.
+
+\textbf{Learned workload prediction.} LSTM networks~\cite{hochreiter1997} have been applied to data-centre workload
+forecasting~\cite{kumar2018}, and production systems use learned predictions of VM behaviour for
+placement~\cite{cortez2017}. In general forecasting, however, ML methods frequently fail to beat simple statistical
+baselines~\cite{makridakis2018}, so a learned model should be compared with persistence and linear regression on the
+same inputs.
+
+\textbf{Carbon-aware scheduling.} Google shifts flexible load in time using next-day carbon
+forecasts~\cite{radovanovic2023}; Wiesner \emph{et al.}~\cite{wiesner2021} quantify temporal shifting of delay-tolerant
+jobs; Ecovisor~\cite{souza2023} and CarbonScaler~\cite{hanafy2023} expose carbon signals to applications.
+Using data from 123 regions, Sukprasert \emph{et al.}~\cite{sukprasert2024} find that the practical reductions from
+spatial and temporal shifting are far from ideal and that simple policies yield most of them.
+
+\textbf{Gap.} CEEM-ML-style frameworks~\cite{santhiya2026} attribute their gains to the combination of learned
+forecasts and multi-objective scheduling, but do not test what each part contributes. Simulation results are also
+sensitive to undocumented choices, a known obstacle to repeatability~\cite{collberg2016}. Following the
+observation of~\cite{sukprasert2024} for shifting, we test component by component, with forecast-free and perfect-forecast
+variants, where the savings of an ML-driven consolidation scheduler come from.
+
+\section{Methodology}
+\subsection{System and power model}
+The data centre has 100 hosts in five grid zones (20 per zone; per zone 7\,$\times$\,8-core/32\,GB,
+7\,$\times$\,12-core/48\,GB, 6\,$\times$\,16-core/64\,GB). Idle and peak power ($P_\text{idle}$, $P_\text{max}$) are
+taken from SPECpower\_ssj2008 results of three 2012 Xeon~E5 servers (58.2/171\,W, 56.2/205\,W,
+52.3/240\,W)~\cite{specpower}. A powered-on host at P-state $l$ with voltage and frequency ratios $v_l, f_l$ and
+nominal utilisation $U$ draws
+\begin{equation}
+P = P_\text{idle} + (P_\text{max}-P_\text{idle})\, v_l^2 \min(f_l, U),
+\end{equation}
+which combines the linear power model of~\cite{santhiya2026} (Eq.~3) with its DVFS law $P\propto V^2 f$ (Eq.~6); six
+P-states down to $f=0.375$ use published SpeedStep $V/f$ ratios. An empty host sleeps at $P_\text{sleep}$ (0\,W by
+default, as in CloudSim). Energy is integrated exactly between simulation events. Emissions use the
+\emph{observed} hourly intensity $C_z(t)$ of the host's zone $z$:
+\begin{equation}
+\mathrm{CO_2} = \textstyle\sum_{h} \int P_h(t)\, C_{z(h)}(t)\, dt .
+\end{equation}
+(The original Eq.~4 multiplies energy by the \emph{predicted} intensity, which cannot measure emissions.)
+A task's deadline is $a + \rho d$ for arrival $a$, trace duration $d$ and $\rho=1.25$; the SLA violation rate is the
+fraction of tasks finishing after their deadline (Eq.~9 of~\cite{santhiya2026}).
+
+\subsection{CEEM-ML as re-implemented}
+Each task runs in one VM sized to its CPU and memory request; its CPU demand follows the trace in 300\,s windows.
+Every 300\,s, CEEM-ML (1)~reads the LSTM forecast of each running VM's next-window utilisation and the GBR forecasts of
+each zone's next-hour intensity; (2)~adapts the weights $\alpha,\beta,\gamma$ of
+\begin{equation}
+F=\alpha\,\Delta E + \beta\,\Delta \mathrm{CO_2} + \gamma\, R_\text{SLA} + \lambda\, E_\text{mig}
+\end{equation}
+to the expected load, the current carbon level relative to the last 24\,h and the online SLA risk
+($\alpha_0=\beta_0=0.4$, $\gamma_0=0.2$, $\lambda=0.1$; terms normalised); (3)~sheds VMs from hosts whose expected
+utilisation exceeds $U_\text{max}=0.8$ to the host with the lowest $\Delta F$; (4)~evacuates hosts below
+$U_\text{min}=0.2$ and puts them to sleep only if this lowers $F$; and (5)~gives each host the P-state minimising $F$
+among those whose expected fraction of throttled VMs is at most $\delta=0.05$, assuming Gaussian forecast error.
+New VMs go to the feasible host with the lowest $\Delta F$, which realises the carbon-aware allocation of Eq.~7
+of~\cite{santhiya2026} under capacity constraints (RAM 1:1, vCPU:core $\le 4$). Delay-tolerant tasks (free and best-effort batch tiers) may be deferred
+to a forecast-cleaner hour if the expected intensity drops by at least 5\,\%. The original paper does not specify the
+weight-update rule, thresholds, deadline or normalisation; our choices are documented with the code.
+
+\textbf{Forecasters.} The LSTM (1 layer, 32 units, Adam, early stopping) predicts a VM's next-window utilisation
+from its previous 12 windows (Eq.~1 of~\cite{santhiya2026}); VMs without history use the training-period mean. The GBR~\cite{friedman2001}
+predicts the next hour's intensity from $C(h)$, $C(h{-}1)$, $C(h{-}2)$, $C(h{-}23)$, the renewable share, hour of day
+and zone (Eq.~2 of~\cite{santhiya2026}), with direct models for 1--24\,h horizons used for deferral. Both are fitted on the chronologically
+first 80\,\% of the data only.
+
+\subsection{Baselines}
+\textbf{EAH} (primary): power-aware best-fit placement, static 0.2/0.8 consolidation thresholds, MMT selection, no
+DVFS. \textbf{LR-MMT}~\cite{beloglazov2012}: EAH with local-regression overload detection as implemented in
+CloudSim 5.0 (last 10 utilisation values, safety parameter 1.2, static-threshold fallback for shorter histories; CloudSim
+applies its tricube weights only when $\geq$40\,\% of them are non-positive, so the fit is ordinary least squares).
+\textbf{RLS}: tabular Q-learning (12 states $\times$ 4 placement heuristics, $\varepsilon$-greedy) trained on 40
+training-period windows, rewarded with CEEM-ML's weighted terms. \textbf{Greedy-min-CI}: every VM goes to the
+feasible host in the zone with the lowest GBR forecast; EAH consolidation; no DVFS. \textbf{SVC}: first-fit by
+reservation, no consolidation. \textbf{NPA}: SVC with hosts never sleeping. \textbf{DVFS-only}: NPA plus a reactive
+per-host governor. All baselines share the allocation limits and are untuned.
+
+\subsection{Ablation design}
+\textbf{Forecast ablation.} CEEM-ML is rerun with (a)~persistence forecasts (last observed utilisation and current
+intensity for every horizon) and (b)~perfect forecasts (the true next values), with everything else unchanged.
+\textbf{Component and assumption studies.} One factor at a time at $N=500$ tasks: no DVFS, carbon weight
+$\beta=0$, all 100 hosts in one zone (US-MIDA-PJM), and $P_\text{sleep}\in\{5,15\}$\,W.
+
+\section{Experimental Setup}
+\textbf{Workload.} Google cluster data 2019, cell~a~\cite{tirmazi2020}, per-instance events and usage. Tasks
+scheduled once, never evicted, failed or killed, and running 5\,min--6\,h are kept; 69{,}337 tasks in 50 one-hour
+arrival windows (mean duration 0.40\,h, mean VM utilisation 0.115, 98\,\% fit a 1-vCPU VM).
+\textbf{Carbon.} Hourly lifecycle carbon intensity from Electricity Maps~\cite{electricitymaps} for the same 696 hours
+(2--31 May 2019) and five zones in the cell's time zone: CA-ON (mean 27\,gCO$_2$/kWh), US-NE-ISNE (212), US-CAR-DUK
+(303), US-MIDA-PJM (428), US-SE-SOCO (489).
+\textbf{Split.} Chronological 80/20 on the 696-hour axis; forecasters and RLS see only the first 80\,\%; all evaluation
+windows lie in the last 20\,\%.
+\textbf{Matrix.} 8 algorithms $\times$ $N\in\{100,250,500,750,1000\}$ tasks $\times$ 10 seeds (400 runs). A seed
+fixes the test window, task sample and host order identically for all algorithms (paired design). Ablations: 100
+forecast-variant runs (all $N$, 10 seeds) and 335 sensitivity runs ($N=500$, 5 seeds). All 835 runs completed.
+\textbf{Statistics.} Seed-paired relative differences pooled over $N$ (50 pairs per comparison); paired $t$- and
+Wilcoxon~\cite{wilcoxon1945} tests with Holm correction~\cite{holm1979} over 28 tests; a difference is called
+significant only if both tests give $p<0.01$. Intervals are 95\,\% CIs.
+\textbf{Environment.} CloudSim~5.0 (tag \texttt{5.0}, commit \texttt{6790fec}), Java~17, Python~3.13, PyTorch~2.14
+(CPU), scikit-learn~1.9; one laptop (Ryzen~7 7840HS); about 5\,s per run. The simulator is deterministic per
+configuration; re-running all 800 runs of an earlier configuration reproduced them exactly.
+
+\section{Results and Discussion}
+\subsection{Overall comparison}
+Table~\ref{tab:main} reports the main matrix. CEEM-ML uses the least energy and emits the least carbon of all
+eight algorithms: 12.9\,\% less energy and 88.9\,\% less carbon than EAH, with almost identical figures against
+LR-MMT. Both differences are significant against every baseline. The comparison with Greedy-min-CI is the
+informative one: this rule, which only places VMs in the cleanest feasible zone and uses no DVFS, already emits
+86.5\,\% ($\pm$3.7) less carbon than EAH, and CEEM-ML's remaining carbon advantage over it is 16.8\,\%. CEEM-ML runs 91.8\,\% of its
+energy in CA-ON, Greedy-min-CI 90.4\,\%, EAH 24.2\,\%. The never-sleep baselines (NPA, DVFS-only) consume about 30 times
+more energy than EAH, which shows that, with this light workload, switching idle hosts off dominates every other effect.
+
+CEEM-ML's SLA violation rate is 0.51\,\% against 0.035\,\% for EAH and 0.11\,\% for LR-MMT ($+0.48$\,pp vs.\ EAH,
+CI $[0.17, 0.79]$; against EAH, LR-MMT, RLS and Greedy-min-CI significant in the Wilcoxon but not the $t$-test after
+Holm correction). Utilisation is 3.5\,\% higher than EAH and not different from RLS.
+
+\begin{table}[t]
+\caption{Main matrix (Google 2019, 50 runs per algorithm). Means over all runs; $\Delta$ = paired reduction
+achieved by CEEM-ML vs.\ the row's baseline ($\pm$ 95\,\% CI half-width).}
+\label{tab:main}
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Algorithm & Energy & CO$_2$ & SLA viol. & $\Delta$Energy & $\Delta$CO$_2$ \\
+ & (kWh) & (g) & (\%) & (\%) & (\%) \\
+\midrule
+CEEM-ML & 0.661 & 26.1 & 0.515 & -- & -- \\
+EAH & 0.747 & 224.7 & 0.035 & 12.9$\pm$1.3 & 88.9$\pm$3.1 \\
+LR-MMT & 0.747 & 224.8 & 0.112 & 12.9$\pm$1.3 & 88.9$\pm$3.1 \\
+RLS & 0.777 & 196.5 & 0.037 & 15.9$\pm$1.5 & 87.5$\pm$3.3 \\
+Greedy-min-CI & 0.796 & 33.7 & 0.037 & 15.8$\pm$1.1 & 16.8$\pm$1.7 \\
+SVC & 1.305 & 421.5 & 1.149 & 45.5$\pm$3.3 & 93.0$\pm$3.5 \\
+NPA & 22.16 & 6927 & 1.149 & 96.8$\pm$0.6 & 99.7$\pm$0.1 \\
+DVFS-only & 22.04 & 6888 & 1.403 & 96.8$\pm$0.6 & 99.7$\pm$0.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Do the learned forecasters help?}
+Table~\ref{tab:pred} evaluates the forecasters on the held-out 20\,\%. The LSTM's RMSE is 5.7\,\% \emph{higher} than
+that of a linear regression on the same 12 inputs and only 2.1\,\% lower than persistence; its MAE is the worst of the
+three. The GBR has 4.8\,\% higher RMSE than linear regression on the same lagged and hour-of-day features;
+both beat persistence by 25--28\,\%. Accuracy as $100(1-\sum|e|/\sum|y|)$, since~\cite{santhiya2026} gives no definition, is
+64.6\,\% (LSTM) and 98.3\,\% (GBR), against the reported 95.6\,\%; no RMSE reduction of the reported 18.3\,\% is
+observed.
+
+\begin{table}[t]
+\caption{One-step forecast error on the held-out test split.}
+\label{tab:pred}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Target & Model & RMSE & MAE & Acc.\ (\%) \\
+\midrule
+VM utilisation, & LSTM & 0.0570 & 0.0353 & 64.6 \\
+next 300\,s & Persistence & 0.0582 & 0.0302 & 69.8 \\
+($n=2000$) & Linear regression & 0.0539 & 0.0327 & 67.2 \\
+\midrule
+Carbon intensity, & GBR & 7.43 & 5.41 & 98.3 \\
+next hour & Persistence & 9.89 & 6.87 & 97.8 \\
+(gCO$_2$/kWh, & Seasonal naive (24\,h) & 17.94 & 13.08 & 95.8 \\
+$n=695$) & Linear regression & 7.09 & 5.10 & 98.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:abl} shows the consequence for scheduling. Replacing both learned forecasters by persistence raises
+CEEM-ML's energy by 1.9\,\% and carbon by 3.1\,\%, an order of magnitude below its 12.9\,\% and 88.9\,\% advantage
+over EAH. Perfect forecasts do \emph{not} lower energy further (+0.8\,\%, CI includes zero) but cut SLA violations
+from 0.51\,\% to 0.08\,\%. The LSTM under-predicts the rare high-utilisation windows (mean error $-0.19$ for
+utilisation $>0.5$ on the test split), so the DVFS step chooses lower frequencies than the true load allows:
+part of the energy CEEM-ML saves over persistence is bought with missed deadlines, and its SLA excess over EAH is
+largely a forecast-error effect.
+
+\begin{table}[t]
+\caption{Forecast ablation of CEEM-ML (50 seed-paired runs each). $\Delta$ = change relative to LSTM+GBR forecasts
+($\pm$ 95\,\% CI half-width; positive = more).}
+\label{tab:abl}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Forecasts & Util.\ MAE & Energy & SLA viol. & $\Delta$Energy & $\Delta$CO$_2$ \\
+ & & (kWh) & (\%) & (\%) & (\%) \\
+\midrule
+LSTM + GBR & 0.039 & 0.661 & 0.51 & -- & -- \\
+Persistence & 0.035 & 0.680 & 0.38 & +1.9$\pm$1.0 & +3.1$\pm$2.1 \\
+Perfect & 0 & 0.670 & 0.08 & +0.8$\pm$0.9 & +1.6$\pm$1.3 \\
+\midrule
+EAH (reference) & -- & 0.747 & 0.035 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_decomposition.pdf}
+\caption{Paired reduction of CEEM-ML vs.\ EAH under one-factor changes ($N=500$, 5 seeds, mean $\pm$ s.d.).
+CEEM-only variants (no DVFS, $\beta=0$) are paired with EAH at the default configuration; the single-zone and
+sleep-power variants with EAH under the same change.}
+\label{fig:decomp}
+\end{figure*}
+
+\subsection{Where the savings come from}
+Fig.~\ref{fig:decomp} decomposes the savings. \emph{Energy:} without DVFS, CEEM-ML uses as much energy as EAH
+($-1.0\pm9.1$\,\%), so its consolidation and placement logic contributes no net energy saving; the 16.4\,\% saving at
+$N=500$ is DVFS. \emph{Carbon:} disabling DVFS leaves the carbon reduction at 94.5\,\%, whereas setting the carbon
+weight to zero or putting all hosts in one zone reduces it to 19--20\,\%, the size of the energy saving. The carbon
+saving is therefore spatial: load is moved to the zone whose intensity is 8--18 times lower than the others, which
+Greedy-min-CI also does. Temporal deferral never triggered in the main matrix (0 deferred tasks): in one-hour
+windows with deadline slack of a quarter of the task duration and an almost flat CA-ON intensity, no later hour was
+5\,\% cleaner, in line with the bounded benefit of temporal shifting reported in~\cite{sukprasert2024}.
+
+\emph{Assumptions:} with $P_\text{sleep}=5$\,W the carbon reduction drops from 95.4\,\% to 32.1\,\%, and with 15\,W to
+12.7\,\% (energy: 5.2\,\% and 2.4\,\%), because the 80 hosts in dirty zones keep emitting under any scheduler. Neither
+the sleep power nor the zone layout is stated in~\cite{santhiya2026}, yet each moves the headline carbon result
+by a factor of five or more.
+
+\subsection{Optimality, overhead and robustness}
+On 21 instances with 20 hosts, the greedy $\Delta F$ placement matched an exact MILP (HiGHS) for 20 VMs and was
+within 0.07\,\% for 40 VMs, but 20.6\,\% (max.\ 23.7\,\%) worse in objective for 60 VMs, when the clean zone fills and the
+choice among dirty zones matters. A scheduling decision takes 4\,ms on average (max.\ 33\,ms). On the Google 2011
+trace with five zones in Europe and India (DE, FR, PL, SE, IN-SO) and offset-aligned carbon data, the same pipeline gives 4.6\,\% energy and
+85.9\,\% carbon reduction against EAH, about twice EAH's SLA violations, 11.0\,\% carbon reduction in a single zone and
+28.4\,\% with 15\,W sleep power; the LSTM is again no better than linear regression ($-0.5$\,\% RMSE). Every finding that
+was tested on both setups points the same way (the forecast ablation was run on 2019 data only).
+
+\begin{table}[t]
+\caption{Reported claims~\cite{santhiya2026} vs.\ this evaluation (vs.\ EAH unless stated).}
+\label{tab:claims}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\toprule
+Claim & Reported & Measured \\
+\midrule
+Energy & $-27.9$\,\% & $-12.9$\,\% ($-45.5$\,\% vs.\ SVC) \\
+Carbon & $-30.6$\,\% & $-88.9$\,\%; $-16.8$\,\% vs.\ greedy; $-12.7$\,\% at 15\,W \\
+Utilisation & $+21.4$\,\% & $+3.5$\,\%; n.s.\ vs.\ RLS \\
+SLA violations & $-17.2$\,\% & 0.51\,\% vs.\ 0.035\,\% (more) \\
+Forecast accuracy & 95.6\,\% & 64.6\,\% (LSTM), 98.3\,\% (GBR) \\
+RMSE vs.\ regression & $-18.3$\,\% & $+5.7$\,\% (LSTM), $+4.8$\,\% (GBR) \\
+$p<0.01$ & yes & energy, carbon: yes; SLA: worse \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison with the reported claims}
+Table~\ref{tab:claims} summarises the comparison. The direction of the energy and carbon claims is reproduced and
+significant, but their magnitudes differ in opposite ways: energy is lower than reported, carbon far higher, and the
+carbon figure is mostly a function of the zone layout and sleep power. The utilisation, SLA and forecasting claims are
+not reproduced.
+
+\subsection{Threats to validity}
+\emph{Simulation:} CloudSim abstracts contention and networking; inter-zone migration is priced like intra-zone
+migration and wake-up is instantaneous, both of which favour spatial shifting. \emph{Unspecified design:} weights,
+thresholds, deadlines and baseline internals are our documented choices; other choices change magnitudes (the
+sensitivity studies bound several). \emph{Data:} one Google cell, one month, one-hour arrival windows of short batch
+tasks (long-running services are excluded by the 6\,h limit); the light load (mean VM utilisation 0.115) magnifies the
+value of sleeping hosts. \emph{Hardware:} SPECpower values from 2012 servers and laptop-derived $V/f$ ratios; no
+measured server sleep power was available, hence the 0--15\,W bracket. \emph{Statistics:} sensitivity studies use 5
+seeds, so their energy intervals are wide (Fig.~\ref{fig:decomp}). \emph{Perfect forecasts} keep the Gaussian error
+width of the LSTM in the risk model, so they bound the value of better forecasts rather than of a re-tuned controller.
+
+\section{Conclusion}
+We asked where the savings of an ML-driven, carbon-aware consolidation scheduler come from. In a controlled
+re-implementation of CEEM-ML on Google 2019 traces with co-temporal carbon data, its energy saving over an
+energy-aware heuristic (12.9\,\%) is due to DVFS and its carbon saving (88.9\,\%) to placing load in the cleanest grid
+zone, which a forecast-driven greedy rule achieves to within 16.8\,\%. The learned LSTM and GBR forecasters contribute
+about 2\,\% energy and 3\,\% carbon over persistence, do not beat linear regression, and cause most of the scheduler's
+extra SLA violations through under-prediction. The carbon result changes by a factor of five or more with sleep-state
+power and zone diversity. Evaluations of carbon-aware schedulers should therefore report persistence and
+perfect-forecast ablations, a greedy cleanest-zone baseline and their power assumptions. Future work: measured
+server sleep power and wake-up latency, inter-zone network and latency costs, longer co-temporal traces, and a
+DVFS controller that uses quantile rather than Gaussian forecast errors. Code, configurations and per-run results are
+available from the author.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -6,6 +6,7 @@ Plans
   sensitivity  supplementary one-factor studies from configs/replication.yaml:sensitivity
   demo         Google, N=100, seed 0, all algorithms, with decisions.log (readable scheduling logs)
   smoke        tiny end-to-end check: N=100, seed 0, both sources, all algorithms
+  google2019   main matrix on the 2019-calibrated workload (ml/google2019.py; supplementary, A-64..A-67)
   all          train-rls (if needed) + main + sensitivity
 
 Every run writes results/raw/runs/<run_id>/{run.properties, summary.json, tasks.csv, intervals.csv}; afterwards
@@ -35,6 +36,7 @@ RUNS = path(CFG, "results") / "raw" / "runs"
 SCEN = path(CFG, "processed") / "scenarios"
 JAR = ROOT / CFG["replication"]["paths"]["simulator_jar"]
 QTABLE = path(CFG, "models") / "rls_qtable.csv"
+PREFIX = {"synthetic": "syn", "google2019": "g19"}   # task_id prefix of the per-seed Poisson sources
 
 
 # ---------------------------------------------------------------- scenarios
@@ -44,7 +46,8 @@ _cache = {}
 def _load(name):
     if name not in _cache:
         if name == "forecasts":
-            f = pd.read_csv(path(CFG, "predictions") / "usage_forecasts.csv")
+            p = path(CFG, "predictions")
+            f = pd.concat([pd.read_csv(x) for x in (p / "usage_forecasts.csv", p / "google2019_forecasts.csv") if x.exists()])
             _cache[name] = {k: (g.u.to_numpy(), g.u_hat.to_numpy()) for k, g in f.groupby("task_id", sort=False)}
         else:
             _cache[name] = pd.read_csv(path(CFG, "processed") / f"{name}.csv")
@@ -54,7 +57,7 @@ def _load(name):
 def scenario(source, n, window, seed, t_arr_h=1.0):
     """Scenario CSV for the simulator; Google: first n ranks of the window's pool (real offsets), synthetic: first n
     tasks of the seed's Poisson realisation with arrivals spread over t_arr_h hours (A-41, A-45)."""
-    name = f"{source}_w{window}_N{n}" + (f"_s{seed}_T{t_arr_h:g}" if source == "synthetic" else "")
+    name = f"{source}_w{window}_N{n}" + (f"_s{seed}_T{t_arr_h:g}" if source in PREFIX else "")
     f = SCEN / f"{name}.csv"
     if f.exists():
         return f
@@ -63,20 +66,30 @@ def scenario(source, n, window, seed, t_arr_h=1.0):
         t = t[(t.window == window) & (t["rank"] < n)].copy()
         t["rel"] = t.arrival_s - window * 3600
     else:
-        t = _load("synthetic_tasks")
-        t = t[(t.task_id.str.startswith(f"syn{seed}-")) & (t["rank"] < n)].copy()
-        assert (t.window == window).all(), "synthetic seed/window mismatch"
+        t = _load(f"{source}_tasks")
+        t = t[(t.task_id.str.startswith(f"{PREFIX[source]}{seed}-")) & (t["rank"] < n)].copy()
+        assert (t.window == window).all(), f"{source} seed/window mismatch"
         t["rel"] = t.arrival_frac * t_arr_h * 3600
     assert len(t) == n, f"{name}: only {len(t)} tasks available"
+    t["flex"] = flexible(t)
     fc = _load("forecasts")
     j = lambda a: ";".join(f"{x:.6g}" for x in a)
-    rows = [f"{r.task_id},{r.rel:.6f},{r.duration_s:.6f},{r.vcpus},{r.ram_mb},{j(fc[r.task_id][0])},{j(fc[r.task_id][1])}"
+    rows = [f"{r.task_id},{r.rel:.6f},{r.duration_s:.6f},{r.vcpus},{r.ram_mb},{j(fc[r.task_id][0])},{j(fc[r.task_id][1])},{r.flex}"
             for r in t.sort_values("rel").itertuples()]
     SCEN.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
-    tmp.write_text("task_id,arrival_s,duration_s,vcpus,ram_mb,u,u_hat\n" + "\n".join(rows) + "\n")
+    tmp.write_text("task_id,arrival_s,duration_s,vcpus,ram_mb,u,u_hat,flex\n" + "\n".join(rows) + "\n")
     tmp.replace(f)
     return f
+
+
+def flexible(t):
+    """1 = delay-tolerant (free / best-effort-batch tier, low scheduling class), else 0; tasks without a tier
+    (synthetic) and 2011 tasks (other priority scale) are latency-sensitive (A-74)."""
+    r = CFG["workload"]["flexibility"]
+    if "priority" not in t or CFG["replication"]["trace"] != 2019:
+        return np.zeros(len(t), int)
+    return ((t.priority <= r["max_priority"]) & (t.sched_class <= r["max_sched_class"])).astype(int).to_numpy()
 
 
 # ---------------------------------------------------------------- run configuration
@@ -94,6 +107,8 @@ def base_properties():
         "p_ref": s["ceem_ml"]["p_ref_w"], "ceem.alpha0": s["ceem_ml"]["alpha0"], "ceem.beta0": s["ceem_ml"]["beta0"],
         "ceem.gamma0": s["ceem_ml"]["gamma0"], "ceem.lambda": s["ceem_ml"]["lambda"],
         "ceem.adaptive": str(s["ceem_ml"]["adaptive_weights"]).lower(), "ceem.dvfs_rule": s["ceem_ml"]["dvfs_rule"],
+        "ceem.temporal_shift": str(s["ceem_ml"]["temporal_shift"]).lower(), "ceem.shift_min_gain": s["ceem_ml"]["shift_min_gain"],
+        "lr.window": s["lr"]["window"], "lr.safety": s["lr"]["safety"],
         "ceem.sigma_u": float(np.sqrt(json.loads((path(CFG, "models") / "lstm_meta.json").read_text())["best_val_mse"])),
         "ceem.sigma_prior": json.loads((path(CFG, "predictions") / "prior.json").read_text())["u_prior_std"],
         "rls.lr": s["rls"]["learning_rate"], "rls.discount": s["rls"]["discount"], "rls.epsilon": s["rls"]["epsilon_eval"],
@@ -159,12 +174,23 @@ def plan_sensitivity():
                 ov = {"deadline_factor": value}
             elif study == "sleep_power":
                 ov = {"p_sleep": value}
+            elif study in ("temporal_shift", "shift_time_of_day"):     # [rho, shift, zones(, carbon offset h)]
+                ov = {"deadline_factor": value[0], "ceem.temporal_shift": str(value[1]).lower()}
+                ov |= zones_override([value[2]], totals) if value[2] != "all" else {}
+                ov |= {"carbon_offset_h": value[3]} if len(value) > 3 else {}
             label = "-".join(map(str, value)) if isinstance(value, list) else str(value)
             for seed in sens["seeds"]:
                 for alg in spec["algorithms"]:
                     runs.append(make_run(f"sens_{study}_{label}", src, n, seed, alg, test_windows(CFG)[seed], t_arr, ov,
                                          study, label))
     return runs
+
+
+def plan_google2019():
+    """Main matrix on the 2019-calibrated workload; new VMs get the 2019 training-period prior (A-67)."""
+    prior = json.loads((path(CFG, "predictions") / "google2019_prior.json").read_text())["u_prior"]
+    return [make_run("g2019", "google2019", n, seed, alg, test_windows(CFG)[seed], overrides={"prior_u": prior})
+            for n in E["task_counts"] for seed in E["seeds"] for alg in E["algorithms"]]
 
 
 def plan_small(log):
@@ -177,12 +203,13 @@ def run_one(run, base):
     out = RUNS / run["run_id"]
     out.mkdir(parents=True, exist_ok=True)
     scen = scenario(run["source"], run["n_tasks"], run["window"], run["seed"], run["t_arr"])
+    hour = run["window"] + run["overrides"].get("carbon_offset_h", 0)    # carbon replayed from a later hour (A-78)
     props = base | run["overrides"] | {
         "run_id": run["run_id"], "config_id": run["config_id"], "algorithm": run["algorithm"], "source": run["source"],
-        "n_tasks": run["n_tasks"], "seed": run["seed"], "window_start_hour": run["window"],
+        "n_tasks": run["n_tasks"], "seed": run["seed"], "window_start_hour": hour,
         "scenario_file": scen.as_posix(), "output_dir": out.as_posix(), "decision_log": str(run["log"]).lower()}
     (out / "run.properties").write_text("\n".join(f"{k}={v}" for k, v in props.items()) + "\n")
-    (out / "run_meta.json").write_text(json.dumps({**{k: run[k] for k in ("study", "value", "t_arr", "window")},
+    (out / "run_meta.json").write_text(json.dumps({**{k: run[k] for k in ("study", "value", "t_arr")}, "window": hour,
                                                    "scenario": scen.name, "zones": props["zones"]}))
     t0 = time.time()
     proc = subprocess.run(["java", "-Xmx1g", "-jar", str(JAR), str(out / "run.properties")], capture_output=True, text=True)
@@ -220,9 +247,9 @@ def train_rls(force):
         print(f"Q-table exists: {QTABLE}")
         return
     base, _ = base_properties()
-    eps = []
+    eps, avail = [], _load("google_tasks").groupby("window").size()
     for k, window in enumerate(train_windows(CFG)):
-        n = E["task_counts"][k % len(E["task_counts"])]
+        n = min(E["task_counts"][k % len(E["task_counts"])], int(avail[window]))   # some 2019 windows hold < 1000 (A-70)
         eps.append(f"{scenario('google', n, window, k).as_posix()}|{window}")
     out = RUNS.parent / "rls_training"
     out.mkdir(parents=True, exist_ok=True)
@@ -282,7 +309,7 @@ def snapshot():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--plan", required=True, choices=["train-rls", "main", "sensitivity", "demo", "smoke", "all"])
+    ap.add_argument("--plan", required=True, choices=["train-rls", "main", "sensitivity", "demo", "smoke", "google2019", "all"])
     ap.add_argument("--workers", type=int, default=E["parallel_runs"])
     ap.add_argument("--rerun-failed", action="store_true")
     ap.add_argument("--retrain-rls", action="store_true")
@@ -292,12 +319,14 @@ def main():
     RUNS.mkdir(parents=True, exist_ok=True)
     snapshot()
     failures = 0
-    if a.plan in ("train-rls", "all", "main", "smoke", "demo"):
+    if a.plan in ("train-rls", "all", "main", "smoke", "demo", "google2019"):
         train_rls(a.retrain_rls and a.plan in ("train-rls", "all"))
     if a.plan in ("main", "all"):
         failures += execute(plan_main(), a.workers, a.rerun_failed)
     if a.plan in ("sensitivity", "all"):
         failures += execute(plan_sensitivity(), a.workers, a.rerun_failed)
+    if a.plan == "google2019":
+        failures += execute(plan_google2019(), a.workers, a.rerun_failed)
     if a.plan in ("demo", "smoke"):
         failures += execute(plan_small(a.plan == "demo"), a.workers, a.rerun_failed)
     collect()

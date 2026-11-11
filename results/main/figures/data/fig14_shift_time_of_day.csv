@@ -1,0 +1,17 @@
+offset,mean,ci_low,ci_high,metric,zones,start_utc
+0,0.0,0.0,0.0,carbon_pct,US-MIDA-PJM,09/21
+3,0.0,0.0,0.0,carbon_pct,US-MIDA-PJM,12/00
+6,0.0,0.0,0.0,carbon_pct,US-MIDA-PJM,15/03
+9,0.0,0.0,0.0,carbon_pct,US-MIDA-PJM,18/06
+0,0.0,0.0,0.0,carbon_pct,all zones,09/21
+3,-0.27677810497345634,-1.04523731975293,0.49168110980601754,carbon_pct,all zones,12/00
+6,-4.567838036145915,-17.670838120029273,8.535162047737446,carbon_pct,all zones,15/03
+9,0.0,0.0,0.0,carbon_pct,all zones,18/06
+0,0.0,0.0,0.0,sla_pp,US-MIDA-PJM,09/21
+3,0.0,0.0,0.0,sla_pp,US-MIDA-PJM,12/00
+6,0.0,0.0,0.0,sla_pp,US-MIDA-PJM,15/03
+9,0.0,0.0,0.0,sla_pp,US-MIDA-PJM,18/06
+0,0.0,0.0,0.0,sla_pp,all zones,09/21
+3,0.44000000000000006,-0.7816358462870291,1.6616358462870293,sla_pp,all zones,12/00
+6,1.24,-1.0789550322743484,3.5589550322743486,sla_pp,all zones,15/03
+9,0.0,0.0,0.0,sla_pp,all zones,18/06

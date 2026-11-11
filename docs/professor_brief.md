@@ -97,7 +97,9 @@ chart for "carbon reduction", a bibliometric chart for "PUE", a biomedical chart
 * The paper omits almost every parameter; ours are documented with sources in `docs/assumptions_and_deviations.md`
   (power values from SPECpower, DVFS voltages from a published SpeedStep table, OpenStack overcommit defaults,
   Beloglazov thresholds).
-* The 2011 Google trace and the 2026 carbon data are aligned by offset — a simulation construct.
+* The 2011 Google trace and the 2026 carbon data are aligned by offset — a simulation construct. Rerunning the 2019
+  trace with carbon data from the same real hours (May 2019) changed only the size of the carbon saving (91 % → 95 %
+  against EAH), not the conclusions.
 * Sleeping servers draw 0 W and wake instantly (CloudSim's convention); the carbon result is very sensitive to this
   (15 W per sleeping server cuts the reduction against EAH from 89.7 % to 28.4 %); migrations between countries cost the same as
   within a site. Both make consolidation and spatial shifting look easier than in reality.
@@ -159,6 +161,13 @@ against EAH and RLS. Per condition (10 runs) the Wilcoxon test cannot reach 0.01
 
 **What is PUE in your results?** It cannot be computed: PUE needs total facility energy and we model only IT energy.
 We report energy per completed task instead; the paper's "PUE" figure is a bibliometric chart.
+
+**What changes with Google's 2019 data?** Two things were tried. On the cell's hourly average, forecasting the next
+hour reaches 95.8 % accuracy, the paper's number, but repeating the last hour's value does just as well. On the real
+2019 tasks (exported from Google's BigQuery tables with the same selection rules, whole pipeline retrained) the tasks
+are smaller and lighter than in 2011 (98 % fit one vCPU, about 10 % CPU use), so DVFS has more room: CEEM-ML uses
+14.8 % less energy and 91 % less carbon than EAH, and the deadline gap shrinks from 4.5 to 0.5 percentage points (not
+significant at p < 0.01). The LSTM still loses to linear regression (report §20).
 
 **What would you do next?** A DVFS rule using quantile forecast errors (or an LSTM trained to not under-predict
 peaks), network cost for moving work between countries, realistic sleep power and wake-up delay, and deferring flexible

@@ -7,6 +7,15 @@ google:
   pool_tasks_per_window: 1500                    # eligible tasks kept per 1 h arrival window
   usage_workers: 6                               # parallel readers for the 40 GB task_usage table
 
+google2019:                                      # hourly cell aggregate of clusterdata_2019, supplementary study (A-64..A-67)
+  cell: a
+  axis_origin_utc: "2019-05-02T03:00:00+00:00"   # 2019 hour mapped to axis hour 0: same UTC hour of day as the carbon axis
+  trace_start_utc: "2019-05-01T07:00:00+00:00"   # midnight US/Pacific; trace time 0 = 600 s before this (Google's convention)
+
+flexibility:                                     # delay-tolerant = free / best-effort-batch tier and low scheduling class (A-74)
+  max_priority: 115                              # 2019 tiers: free <= 99, best-effort batch 110-115
+  max_sched_class: 1
+
 carbon:
   zones: [DE, FR, IN-SO, PL, SE]
   units: gCO2eq/kWh

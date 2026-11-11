@@ -271,7 +271,8 @@ Every figure has its plotted data in `results/figures/data/<name>.csv` and is re
   utilisation, which is part of why CEEM-ML's DVFS costs SLA.
 * Unspecified elements (weights, update rule, thresholds, deadlines, baseline internals, RL design) are our documented
   choices; different defensible choices would change the magnitudes (see sensitivity studies).
-* Electricity Maps provenance (API plan, lifecycle vs. direct factors) of the supplied carbon files is not recorded.
+* The supplied carbon files were checked against the Electricity Maps API (A-06): lifecycle factors, 88 % of
+  zone-hours identical, mean difference ≤ 0.2 % (later revisions).
 * The 10,000-sample requirement could be met only for workload samples (D-06).
 
 ## 17. Deviations from the original paper
@@ -292,7 +293,7 @@ D-08 observed (not predicted) intensity for carbon accounting · D-09 baseline i
 | DVFS support | 6 P-states, V²f power scaling, capacity scaling | `DvfsPowerHost`, `SimulatorTest.dvfs*` | Partially matched (extension; V/f table assumed) |
 | Google Cluster Trace workload | clusterdata-2011-2, checksums verified, 75,000-task pool | `ml/prepare_data.py`, `docs/dataset_report.md` | Matched |
 | Poisson synthetic workload | Poisson arrivals, synthetic durations/utilisation | `prepare_data.py` (synthetic step) | Matched (generator details assumed) |
-| Electricity Maps carbon data | 5 zones, hourly, 696 h | `data/processed/carbon_hourly.csv` | Matched (provenance partly unrecorded) |
+| Electricity Maps carbon data | 5 zones, hourly, 696 h | `data/processed/carbon_hourly.csv` | Matched (provenance verified against the API, A-06) |
 | 100–1000 tasks | N ∈ {100, 250, 500, 750, 1000} | `configs/replication.yaml` | Matched (grid assumed) |
 | 10,000 samples, 80/20 split | 10,000 workload samples 8,000/2,000 chronological; 3,480 carbon hours | `ml_workload_samples.csv`, tests | Partially matched (D-06) |
 | 5-fold cross-validation | Expanding-window 5-fold CV in the training split | `results/processed/cv_*.csv` | Matched |
@@ -311,7 +312,7 @@ D-08 observed (not predicted) intensity for carbon accounting · D-09 baseline i
 | −30.6 % carbon | +85.9 % / +90.0 % / +83.0 % (11.0 % in a single zone; 28.4 % with 15 W sleep power) | `claims_comparison.csv`, `sensitivity.csv` | Deviated (much larger under 0 W sleep; spatial shifting) |
 | +21.4 % utilisation | −10.4 % vs EAH, +18.7 % vs SVC, −10.6 % vs RLS | `claims_comparison.csv` | Not reproduced vs EAH/RLS; close vs SVC |
 | −17.2 % SLA violations | about twice as many violations as EAH/RLS (Google); none on synthetic | `claims_comparison.csv`, fig03 | Not reproduced (opposite direction) |
-| 95.6 % prediction accuracy | 70.6 % (workload), 96.7 % (carbon) under our definition | `predictor_metrics.csv` | Unresolved (no definition in paper) |
+| 95.6 % prediction accuracy | 70.6 % (workload), 96.7 % (carbon) under our definition; 95.8 % for next-hour 2019 cell-level utilisation, where persistence also scores 95.8 % (§20) | `predictor_metrics.csv`, `google2019_predictors.csv` | Unresolved (no definition in paper) |
 | −18.3 % RMSE vs. standalone regression | −0.5 % (LSTM), −2.7 % (GBR) | `predictor_metrics.csv` | Not reproduced |
 | p < 0.01 | Energy and carbon improvements p < 0.01 vs every baseline; SLA and utilisation significantly worse vs EAH/RLS | `statistics.csv` | Partially matched |
 | Figures 6–12 | Regenerated from our data with correct labels | `results/figures/` | Deviated (originals show unrelated content, D-12) |
@@ -322,7 +323,7 @@ D-08 observed (not predicted) intensity for carbon accounting · D-09 baseline i
 python -m venv .venv; .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\scripts\download_google_trace.ps1          # skip if data\raw\google_* already exist (42 GB)
 # place the five carbon CSVs in data\raw\carbon\<ZONE>.csv (format in docs\dataset_report.md)
-.\experiments\run_all.ps1                     # build, verify, data, training, 595 runs, statistics, figures, tests
+.\experiments\run_all.ps1                     # build, verify, data, training, 595 runs (+ 200 for §20), statistics, figures, tests
 ```
 
 or step by step: `scripts\build_simulator.ps1`, `scripts\verify_environment.ps1`, `scripts\prepare_data.ps1`,
@@ -344,3 +345,118 @@ or step by step: `scripts\build_simulator.ps1`, `scripts\verify_environment.ps1`
    data-centre models.
 6. A richer RL baseline (function approximation, delayed rewards) and an ablation of each CEEM-ML component
    (forecasts, carbon term, DVFS, feedback) on the full matrix.
+
+## 20. Supplementary study: Google 2019 cluster data instead of 2011
+
+**What the data is.** A user-supplied hourly aggregate of Google's 2019 trace (`clusterdata_2019`) for cell a: 744
+hours (2019-05-01 07:00 → 2019-06-01 06:00 UTC, no gaps) of mean CPU utilisation, mean memory utilisation and mean
+active instances (≈ 520,000–680,000). It has **no per-task records** (arrivals, durations, requests, per-VM usage), so it
+cannot replace the per-task 2011 trace one-to-one. It was used in the two ways it supports (A-64 … A-67):
+
+1. **Forecasting on real 2019 data:** next-hour cell CPU utilisation from the previous 12 hours, with the same LSTM
+   architecture and hyperparameters as Eq. 1, against persistence and linear regression, on the same chronological
+   80/20 split (545 training and 139 test hours).
+2. **Scheduling on a 2019-calibrated workload:** the synthetic tasks (same arrivals, durations and VM types per seed)
+   with per-VM utilisation that follows the cell's hourly CPU level, so the 2019 and synthetic columns below differ only in
+   utilisation. Same 100 hosts, carbon data, test windows and 4 × 5 × 10 = 200 paired runs as the main matrix; the new-VM
+   prior is the 2019 training-period mean. All 200 runs succeeded.
+
+**Forecasting** (held-out 20 %; accuracy = our A-16 definition)
+
+| Data | Target | LSTM | Persistence | Linear regression | LSTM RMSE vs linear |
+|---|---|---|---|---|---|
+| Google 2011, per task | VM utilisation, next 300 s | 70.6 % (RMSE 0.138) | 73.9 % (0.148) | 70.4 % (0.138) | −0.5 % |
+| Google 2019, cell a | cell utilisation, next hour | **95.8 %** (RMSE 0.031) | 95.8 % (0.034) | 96.0 % (0.031) | −2.2 % |
+
+At cluster level the paper's 95.6 % accuracy is reached, but persistence reaches it too, and linear regression is
+slightly better; the LSTM again shows no RMSE gain over regression (a 500-epoch budget stops early at epoch 61 with the
+same RMSE). One possible reading is that the paper's accuracy refers to aggregate, not per-VM, load; the paper does not
+say which.
+
+**Scheduling** (CEEM-ML improvement per source, mean of the five per-N values; positive = CEEM-ML better; the Google 2011
+column is the Google half of the headline numbers, which average both sources)
+
+| Metric | Baseline | Google 2011 | Synthetic | 2019-calibrated |
+|---|---|---|---|---|
+| Energy | EAH / SVC / RLS | +4.9 / +25.7 / +11.0 % | +4.4 / +35.4 / +12.5 % | **−7.3** / +9.4 / +2.2 % |
+| Carbon | EAH / SVC / RLS | +86.6 / +89.8 / +84.2 % | +85.2 / +90.3 / +81.7 % | **+65.3 / +70.9 / +54.1 %** |
+| Utilisation | EAH / SVC / RLS | −9.7 / +4.8 / −10.2 % | −11.1 / +32.6 / −11.0 % | **−18.3 / −13.8 / −16.7 %** |
+| SLA violations (pp) | EAH / SVC / RLS | −4.5 / −1.3 / −4.5 | 0 / 0 / 0 | 0.0 / **+6.6** / 0.0 |
+
+Pooled paired tests on the 2019 source (50 pairs per baseline, Holm over 12 tests): every energy, carbon and utilisation
+difference meets p < 0.01 in both the t-test and the Wilcoxon test, including the energy *loss* against EAH; SLA differs
+significantly only against SVC. Tables: `results/tables/google2019_comparison.md`, `google2019_predictors.csv`.
+
+**What changes and why**
+
+* **The load doubles.** Mean VM utilisation is 0.567 against 0.283 (2011 test windows) and 0.282 (synthetic).
+* **Carbon savings shrink, energy turns into a loss against EAH.** At N = 1000 CEEM-ML still draws most energy in SE
+  and FR (5.3 and 5.0 kWh), but the two clean zones (472 cores together) can no longer hold the load: it now also uses
+  2.5 / 1.6 / 1.6 kWh in DE / IN-SO / PL, against 0.5 / 0.1 / 0.1 kWh on 2011. It keeps 13.4 hosts awake against 10.0
+  for EAH, and DVFS has less headroom (mean frequency ratio 0.88 against 0.77 on 2011).
+* **The 2011-trained LSTM is biased on 2019 load.** It under-predicts 2019 VMs by 0.065 on average (mean forecast 0.502
+  against 0.567; bias −0.014 on 2011 test tasks), because it regresses toward the 2011 training mean.
+* **SLA follows the arrival pattern, not the year.** With Poisson arrivals (synthetic and 2019) EAH and RLS miss no
+  deadlines and CEEM-ML misses almost none (0.005 %). The 2011 deficit comes from Google's correlated job bursts, which
+  the 2019 aggregate cannot represent. SVC, which packs by reserved vCPUs at a 4:1 ratio, now overloads hosts and misses
+  6.6 %, so on 2019 load CEEM-ML beats SVC on SLA.
+
+**Real 2019 per-task data (A-68 … A-71).** The 2019 per-instance tables (`instance_events`, `instance_usage`) were
+queried in BigQuery with the 2011 selection rules (`scripts/bigquery/`), so only the needed slice was downloaded:
+3.85 M tasks scheduled in the 50 windows, 570 k passing the A-03 filters, 75,457 sampled, 69,337 with usage (1,500 in
+every test window; 572,475 usage rows, 1 % of task-windows gap-filled). `scripts/run_google2019.ps1` reran the whole
+pipeline on them (LSTM, GBR, prior and RLS retrained on the 2019 training windows; 200 paired runs, all successful).
+
+The 2019 tasks are smaller and lighter than 2011's: median CPU request 0.12 cores (2011: 0.5), 98 % fit a 1-vCPU VM
+(48 %), mean duration 0.40 h (0.64 h), mean VM utilisation 0.10 (0.28). The cell average of 0.57 therefore does not
+describe them: the selection (tasks finishing within 5 min – 6 h) keeps batch work and leaves out long-running services,
+which plausibly carry most of the cell's load. The "2019-calibrated" workload above thus overstates the load of the
+tasks the method schedules (A-65 does not hold for them).
+
+| | 2011 per task | 2019 per task |
+|---|---|---|
+| LSTM accuracy; RMSE vs linear regression | 70.6 %; −0.5 % | 64.6 % (persistence 69.8 %); −5.7 % |
+| Energy vs EAH / SVC / RLS | +4.9 / +25.7 / +11.0 % | **+14.8 / +49.7 / +16.8 %** |
+| Carbon vs EAH / SVC / RLS | +86.6 / +89.8 / +84.2 % | +91.0 / +94.6 / +89.8 % |
+| Utilisation vs EAH / SVC / RLS | −9.7 / +4.8 / −10.2 % | **+3.0** / +38.3 / −0.8 % |
+| SLA violations, CEEM-ML vs EAH | 8.7 % vs 4.3 % (−4.5 pp) | **0.52 % vs 0.04 %** (−0.48 pp) |
+
+* Statistics (50 pairs per baseline, Holm): energy and carbon better than every baseline at p < 0.01 in both tests;
+  utilisation better than EAH and SVC, no difference to RLS; the SLA difference to EAH and RLS (−0.48 pp) has
+  Holm-adjusted t-test p = 0.013 and is therefore not significant under the pre-registered criterion
+  (Wilcoxon-Holm p = 0.0002). Tables: `results/2019/tables/`, `results/tables/google2019_comparison.md`.
+* Why: with a third of the CPU load, DVFS has much more headroom (CEEM-ML's mean frequency ratio 0.45 against 0.77 on
+  2011) and costs few deadlines; the 2019 utilisation series are smoother, so forecasts are closer (per-VM MAE 0.036
+  against 0.089, bias −0.001). Every policy consolidates to about 3 active hosts on average, so the utilisation gap to
+  EAH disappears. The energy saving against EAH (14.8 %) is still about half the paper's 27.9 %.
+* The predictor finding does not change: on real 2019 per-VM data the LSTM is worse than linear regression and
+  persistence; the paper's 95.6 % appears only for the cell-level hourly series, where every method reaches it.
+* The load is light: at N = 1000 CEEM-ML runs on about 5 of the 100 hosts (1.1 kWh, against about 4 kWh for 2011 runs).
+
+**Co-temporal carbon data (A-72).** The per-task 2019 run was repeated with the Electricity Maps intensities of the
+same real hours (May 2019, fetched with `ml/fetch_carbon.py`; profile `google2019_carbon2019`), removing the offset
+alignment of D-05. May 2019 had dirtier PL and IN-SO grids than the 2026 window (mean 835 and 578 against 640 and
+516 gCO2/kWh) with less hour-to-hour variation; IN-SO 2019 values are Electricity Maps estimates.
+
+| CEEM-ML improvement | 2019 tasks, 2026 carbon | 2019 tasks, 2019 carbon |
+|---|---|---|
+| Carbon vs EAH / SVC / RLS | +91.0 / +94.6 / +89.8 % | **+94.6 / +96.7 / +93.9 %** |
+| Energy vs EAH / SVC / RLS | +14.8 / +49.7 / +16.8 % | +14.8 / +49.7 / +17.3 % |
+| Utilisation vs EAH | +3.0 % | +2.6 % |
+| SLA violations vs EAH | −0.48 pp | −0.49 pp |
+| GBR carbon forecast: accuracy; RMSE vs linear | 96.7 %; −2.7 % (2026 data) | 98.0 %; −0.2 % |
+
+Only the size of the carbon saving changes, because the gap between clean and dirty zones was wider; the
+significance pattern is unchanged (energy and carbon better than every baseline at p < 0.01, SLA and utilisation
+against RLS not significant). The offset alignment used for 2011 therefore does not drive the conclusions.
+Tables: `results/2019_carbon2019/tables/`.
+
+**Limits.** The calibrated source is synthetic tasks at a real cell-level utilisation level and profile. The per-task
+source is real, but only cell a is used; it was run with both the offset-aligned 2026 carbon data (A-64) and the
+co-temporal May 2019 data (A-72). Figures and sensitivity studies were not rerun on 2019.
+
+Run: calibrated study `.venv\Scripts\python.exe ml\google2019.py`, then `experiments\run_experiments.py --plan google2019`,
+then `ml\google2019.py --steps compare`; per-task data: export with `scripts\bigquery\README.md`, then
+`.\scripts\run_google2019.ps1` (outputs in `data\2019`, `models\2019`, `results\2019`; reruns the comparison); with
+May 2019 carbon: `python ml\fetch_carbon.py --start 2019-05-02T03:00:00Z --out data\raw\carbon2019` (API key), then
+`.\scripts\run_google2019.ps1 -ConfigProfile google2019_carbon2019`.

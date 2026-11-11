@@ -19,6 +19,92 @@ class SimulatorTest {
         return SelfTest.simulate(alg, rows, overrides).dc().summary();
     }
 
+    /** PL/SE carbon file with perfect 1..3 h forecasts: hour 0 both zones at `first`, later hours PL 600, SE 20. */
+    private static String carbonFile(double first, double forecastScale) throws Exception {
+        java.nio.file.Path f = java.nio.file.Files.createTempFile("ceem-carbon", ".csv");
+        StringBuilder b = new StringBuilder("hour,zone,ci_obs,ci_hat_next,split,fallback,ci_hat_h1,ci_hat_h2,ci_hat_h3\n");
+        for (int h = 0; h < 48; h++) {
+            for (String z : List.of("PL", "SE")) {
+                double[] v = new double[4];
+                for (int k = 0; k < 4; k++) {
+                    v[k] = h + k == 0 ? first : z.equals("PL") ? 600 : 20;
+                }
+                double s = forecastScale;
+                b.append(String.format(java.util.Locale.ROOT, "%d,%s,%s,%s,test,0,%s,%s,%s%n", h, z, v[0], v[1] * s,
+                        v[1] * s, v[2] * s, v[3] * s));
+            }
+        }
+        java.nio.file.Files.writeString(f, b);
+        return f.toString();
+    }
+
+    @Test
+    void temporalShiftDefersOnlyFlexibleTasksToACleanerHour() throws Exception {
+        String carbon = carbonFile(500, 1);
+        Map<String, String> on = Map.of("carbon_file", carbon, "ceem.temporal_shift", "true", "deadline_factor", "8");
+        // deadline 8 x 600 = 4800 s, latest start 4200 s: the 3600 s boundary (SE at 20) beats now (500)
+        Simulation.Result flex = SelfTest.simulate("CEEM_ML", List.of("t0,0,600,2,2048,0.5;0.5,0.25;0.5,1"), on);
+        TaskSpec t = flex.dc().tasks().get(0);
+        assertEquals(3600.0, t.start, 1e-6);
+        assertFalse(t.violated());
+        assertEquals(1, flex.dc().summary().get("tasks_deferred"));
+        assertEquals(SelfTest.ENERGY_KWH * 20 / 1000, (double) flex.dc().summary().get("carbon_kg"), 1e-12);
+        for (Map<String, String> ov : List.of(on, Map.of("carbon_file", carbon, "deadline_factor", "8"))) {
+            String flag = ov == on ? "0" : "1";                // latency-sensitive task, or shifting switched off
+            Simulation.Result r = SelfTest.simulate("CEEM_ML", List.of("t0,0,600,2,2048,0.5;0.5,0.25;0.5," + flag), ov);
+            assertEquals(0.0, r.dc().tasks().get(0).start, 1e-6);
+        }
+        Map<String, String> tight = Map.of("carbon_file", carbon, "ceem.temporal_shift", "true");   // latest start 150 s
+        assertEquals(0.0, SelfTest.simulate("CEEM_ML", List.of("t0,0,600,2,2048,0.5;0.5,0.25;0.5,1"), tight)
+                .dc().tasks().get(0).start, 1e-6);
+    }
+
+    @Test
+    void emissionsFollowObservedIntensityNotForecasts() throws Exception {
+        List<String> rows = List.of("t0,0,600,2,2048,0.5;0.5,0.25;0.5");      // SVC ignores carbon: same decisions
+        double base = (double) summary("SVC", rows, Map.of("carbon_file", carbonFile(500, 1))).get("carbon_kg");
+        double badForecast = (double) summary("SVC", rows, Map.of("carbon_file", carbonFile(500, 3))).get("carbon_kg");
+        double otherActual = (double) summary("SVC", rows, Map.of("carbon_file", carbonFile(250, 1))).get("carbon_kg");
+        assertEquals(SelfTest.ENERGY_KWH * 500 / 1000, base, 1e-12);
+        assertEquals(base, badForecast, 0.0);
+        assertEquals(base / 2, otherActual, 1e-12);
+    }
+
+    @Test
+    void npaKeepsHostsOnAndDvfsOnlyThrottlesThem() throws Exception {
+        List<String> rows = List.of("t0,0,600,2,2048,0.25;0.25,0.25;0.25");
+        Map<String, Object> npa = summary("NPA", rows, TWO_LEVEL);
+        Map<String, Object> dvfs = summary("DVFS_ONLY", rows, TWO_LEVEL);
+        // accounted until the deadline 750 s; the second host idles at 100 W throughout
+        assertEquals((112.5 * 600 + 100 * 150 + 100 * 750) / 3.6e6, (double) npa.get("energy_kwh"), 1e-9);
+        assertEquals((108.0 * 600 + 100 * 150 + 100 * 750) / 3.6e6, (double) dvfs.get("energy_kwh"), 1e-9);
+        assertEquals(0.5, (double) dvfs.get("mean_freq_ratio_active"), 1e-9);
+        assertEquals(0, dvfs.get("sla_violations"));
+    }
+
+    @Test
+    void lrMmtExtrapolatesTheHostTrend() {
+        double[] rising = new double[10];
+        for (int k = 0; k < 10; k++) {
+            rising[k] = 1.0 - 0.05 * (k + 1);                           // 0.95 one window ago ... 0.5 ten windows ago
+        }
+        // a straight line is fitted exactly whatever the weights: x = 11 is the window after the 10 observed ones
+        assertEquals(1.0, org.ceemml.sim.policy.LrMmtPolicyAccess.predict(rising, 11), 1e-9);
+        double[] jump = {0.9, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3};     // only the latest value is high
+        // CloudSim 5.0 applies its tricube weights only if >= 40 % of them are <= 0, never the case: the fit is plain OLS
+        assertEquals(0.54, org.ceemml.sim.policy.LrMmtPolicyAccess.predict(jump, 11), 1e-9);
+        rising[9] = 0;                                                  // history cut short: fall back to the threshold
+        assertEquals(null, org.ceemml.sim.policy.LrMmtPolicyAccess.predict(rising, 11));
+    }
+
+    @Test
+    void greedyMinCiUsesTheCleanestZone() throws Exception {
+        List<String> rows = List.of("a,0,600,1,6144,0.3;0.3,0.3;0.3", "b,1,600,1,6144,0.3;0.3,0.3;0.3");
+        Simulation.Result r = SelfTest.simulate("GREEDY_MIN_CI", rows, Map.of());
+        assertEquals("SE", r.dc().tasks().get(0).zone);
+        assertEquals("PL", r.dc().tasks().get(1).zone);                   // SE is full: next cleanest
+    }
+
     @Test
     void selfTestEnergyAndCarbonUnits() throws Exception {
         assertTrue(SelfTest.run().startsWith("selftest OK"));

@@ -12,7 +12,7 @@ import org.cloudbus.cloudsim.Vm;
  * SVC — Static VM Consolidation (A-61): online first-fit on reserved resources (RAM, vCPU ratio) in host order.
  * No utilisation input, no migration, no DVFS, carbon-agnostic; hosts left empty sleep.
  */
-public final class SvcPolicy extends BasePolicy {
+public class SvcPolicy extends BasePolicy {
     public SvcPolicy(List<DvfsPowerHost> hosts, SimConfig cfg, DecisionLog log) {
         super(hosts, cfg, log);
     }

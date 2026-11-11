@@ -1,4 +1,5 @@
 """Phase 3 data pipeline: Google cluster trace 2011 + Electricity Maps carbon data -> clean simulator / ML inputs.
+With CEEM_PROFILE=google2019 the events/usage steps read the 2019 per-task BigQuery exports instead (A-68).
 
 Steps (default: all except `checksums`):
   events     two passes over task_events -> eligible tasks scheduled inside the arrival windows (A-03)
@@ -35,6 +36,10 @@ SEED = CFG["replication"]["seed"]
 G = CFG["workload"]["google"]
 T_ARR_H = CFG["replication"]["experiment"]["arrival_window_h"]
 STATS_FILE = path(CFG, "interim") / "stats.json"
+TRACE = CFG["replication"]["trace"]
+G19 = CFG["workload"]["google2019"]
+# 2019 trace time (µs, from 600 s before the trace start) of axis second 0 (A-64, A-68)
+OFF_2019 = 600_000_000 + (pd.Timestamp(G19["axis_origin_utc"]) - pd.Timestamp(G19["trace_start_utc"])) // pd.Timedelta(microseconds=1)
 
 
 def log(msg):
@@ -68,7 +73,26 @@ def window_of(hours):
 
 
 # ---------------------------------------------------------------- events
+def events_2019():
+    """Tasks selected in BigQuery with the filters of step_events (scripts/bigquery 1-2), shifted onto the axis."""
+    t = pd.read_csv(path(CFG, "raw_task_events"))
+    assert t.instance_index.max() < KEY, "task index too large for the key encoding"
+    t.index = pd.Index(t.collection_id * KEY + t.instance_index, name="key")
+    t = t.rename(columns={"collection_id": "job", "instance_index": "task", "priority": "prio", "sched_class": "sclass"})
+    t["sched_ts"], t["fin_ts"] = t.sched_time - OFF_2019, t.fin_time - OFF_2019
+    t["arrival_s"], t["duration_s"] = t.sched_ts / 1e6, (t.fin_ts - t.sched_ts) / 1e6
+    t["window"] = window_of(t.arrival_s.to_numpy() / 3600)
+    assert (t.window == t.win).all(), "axis offset disagrees with the BigQuery window selection"
+    t["window"] = t.window.astype(int)
+    out = path(CFG, "interim") / "window_tasks.parquet"
+    t[["job", "task", "sched_ts", "fin_ts", "cpu_req", "mem_req", "prio", "sclass", "arrival_s", "duration_s", "window"]].to_parquet(out)
+    update_stats("events", pd.read_csv(path(CFG, "raw_task_events").parent / "funnel_2019.csv").iloc[0].to_dict())
+    log(f"events (2019): {len(t):,} tasks in {t.window.nunique()} windows -> {out}")
+
+
 def step_events():
+    if TRACE == 2019:
+        return events_2019()
     parts = sorted(path(CFG, "raw_task_events").glob("part-*.csv.gz"))
     assert len(parts) == 500, f"expected 500 task_events parts, found {len(parts)}"
     cols = {0: pa.uint64(), 2: pa.int64(), 3: pa.int64(), 5: pa.int8(), 7: pa.int8(), 8: pa.int8(),
@@ -150,6 +174,33 @@ def part_start_hours(parts):
     return np.array(out)
 
 
+def read_usage_2011(pool):
+    parts = sorted(path(CFG, "raw_task_usage").glob("part-*.csv.gz"))
+    assert len(parts) == 500, f"expected 500 task_usage parts, found {len(parts)}"
+    starts = part_start_hours(parts)
+    ends = np.append(starts[1:], np.inf)
+    lo, hi = pool.arrival_s.min() / 3600, (pool.arrival_s + pool.duration_s).max() / 3600
+    need = [p for p, a, b in zip(parts, starts, ends)
+            if any(a < x + T_ARR_H + G["max_duration_s"] / 3600 and b > x for x in windows()) and b > lo and a < hi]
+    log(f"usage: {len(pool):,} pool candidates, reading {len(need)}/500 task_usage parts")
+    with ProcessPoolExecutor(G["usage_workers"], initializer=_init_usage, initargs=(pool.index.to_numpy(),)) as ex:
+        return pd.concat(list(ex.map(_usage_part, need, chunksize=4)), ignore_index=True), len(need)
+
+
+def read_usage_2019(pool):
+    """BigQuery export in parts (scripts/bigquery step 6); refuses an incomplete or duplicated download."""
+    files = sorted(path(CFG, "raw_task_usage").glob("usage_2019_part*.csv"))
+    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True) if files else pd.DataFrame({"total_rows": []})
+    assert len(df) and (df.total_rows == len(df)).all(), (
+        f"usage export incomplete: {len(df):,} rows in {len(files)} part files, expected {df.total_rows.max()} "
+        "(scripts/bigquery/README.md, step 6)")
+    k = df.collection_id.to_numpy() * KEY + df.instance_index.to_numpy()
+    m = pool.index.get_indexer(k) >= 0
+    log(f"usage (2019): {len(df):,} rows in {len(files)} parts, {m.sum():,} for pool tasks")
+    return pd.DataFrame({"key": k[m], "start": df.start_time.to_numpy()[m] - OFF_2019,
+                         "end": df.end_time.to_numpy()[m] - OFF_2019, "rate": df.cpu_rate.to_numpy()[m]}), len(files)
+
+
 def step_usage():
     w = CFG["workload"]
     t = pd.read_parquet(path(CFG, "interim") / "window_tasks.parquet")
@@ -163,16 +214,7 @@ def step_usage():
     for win, idx in t.groupby("window").groups.items():
         t.loc[idx, "perm"] = np.random.default_rng([SEED, int(win)]).permutation(len(idx))
     pool = t[t.perm < int(m * 1.1)].copy()
-    parts = sorted(path(CFG, "raw_task_usage").glob("part-*.csv.gz"))
-    assert len(parts) == 500, f"expected 500 task_usage parts, found {len(parts)}"
-    starts = part_start_hours(parts)
-    ends = np.append(starts[1:], np.inf)
-    lo, hi = pool.arrival_s.min() / 3600, (pool.arrival_s + pool.duration_s).max() / 3600
-    need = [p for p, a, b in zip(parts, starts, ends)
-            if any(a < x + T_ARR_H + G["max_duration_s"] / 3600 and b > x for x in windows()) and b > lo and a < hi]
-    log(f"usage: {len(pool):,} pool candidates, reading {len(need)}/500 task_usage parts")
-    with ProcessPoolExecutor(G["usage_workers"], initializer=_init_usage, initargs=(pool.index.to_numpy(),)) as ex:
-        use = pd.concat(list(ex.map(_usage_part, need, chunksize=4)), ignore_index=True)
+    use, n_parts = (read_usage_2019 if TRACE == 2019 else read_usage_2011)(pool)
     log(f"usage: {len(use):,} usage rows for pool tasks")
     n_nan = int(use.rate.isna().sum())
     use = use.dropna(subset=["rate"])
@@ -212,7 +254,7 @@ def step_usage():
     grid[["task_id", "r", "cpu_rate", "u"]].round(6).to_csv(out / "usage.csv", index=False)
     per_win = pool.groupby("window").size()
     update_stats("usage", {
-        "unsized_tasks_dropped": n_unsized, "pool_candidates": int(len(observed)), "usage_parts_read": len(need),
+        "unsized_tasks_dropped": n_unsized, "pool_candidates": int(len(observed)), "usage_parts_read": n_parts,
         "usage_rows_matched": int(len(use) + n_nan), "usage_rows_nan_rate": n_nan,
         "pool_tasks_without_usage_dropped": n_no_usage, "windows_filled_ratio": float(1 - observed.loc[pool.index].sum() / pool.n_steps.sum()),
         "pool_tasks": int(len(pool)), "min_tasks_per_window": int(per_win.min()), "windows": int(len(per_win)),
@@ -223,13 +265,14 @@ def step_usage():
 # ---------------------------------------------------------------- carbon
 def step_carbon():
     zones, hours = CFG["workload"]["carbon"]["zones"], CFG["replication"]["time"]["hours_total"]
-    full = pd.date_range(pd.Timestamp(G["time_origin_utc"]), periods=hours, freq="h")
+    origin = CFG["replication"].get("carbon_origin_utc", G["time_origin_utc"])   # profile google2019_carbon2019: May 2019
+    full = pd.date_range(pd.Timestamp(origin), periods=hours, freq="h")
     frames, stats = [], {}
     for z in zones:
         raw = pd.read_csv(path(CFG, "raw_carbon") / f"{z}.csv")
         raw["timestamp"] = pd.to_datetime(raw.timestamp, utc=True)
         dup = int(raw.timestamp.duplicated().sum())
-        df = raw.drop_duplicates("timestamp").set_index("timestamp").reindex(full)
+        df = raw.drop_duplicates("timestamp").set_index("timestamp")[["carbon_intensity", "renewable_pct"]].reindex(full)
         invalid = int((df.carbon_intensity <= 0).sum() + (~df.renewable_pct.between(0, 100) & df.renewable_pct.notna()).sum())
         df.loc[df.carbon_intensity <= 0, "carbon_intensity"] = np.nan
         df.loc[~df.renewable_pct.between(0, 100), "renewable_pct"] = np.nan
@@ -354,6 +397,7 @@ def step_checksums():
 
 # ---------------------------------------------------------------- report
 def step_report():
+    assert TRACE == 2011, "docs/dataset_report.md describes the 2011 trace; the 2019 funnel is in interim/stats.json"
     st = json.loads(STATS_FILE.read_text())
     out = path(CFG, "processed")
     tasks, usage = pd.read_csv(out / "google_tasks.csv"), pd.read_csv(out / "usage.csv")
@@ -366,7 +410,7 @@ def step_report():
         "| Dataset | Location | Provenance |", "|---|---|---|",
         "| Google cluster trace `clusterdata-2011-2`, `task_events` (500 parts) | `data/raw/google_task_events/task_events/` | `https://storage.googleapis.com/clusterdata-2011-2/task_events/part-NNNNN-of-00500.csv.gz` (public, no credentials); download with `scripts/download_google_trace.ps1` |",
         "| Same trace, `task_usage` (500 parts, 40 GB) | `data/raw/google_trace/` | `.../clusterdata-2011-2/task_usage/...` |",
-        "| Hourly carbon intensity, zones " + ", ".join(CFG["workload"]["carbon"]["zones"]) + " | `data/raw/carbon/<ZONE>.csv` | Supplied by the user (Electricity Maps; files dated 2026-10-04). Columns `timestamp` (UTC), `carbon_intensity` (gCO2eq/kWh), `renewable_pct` (%). Historical values, not forecasts. Multi-zone history requires a paid/trial Electricity Maps API key (`/v3/carbon-intensity/past-range`, header `auth-token`; free tier = last 24 h of one zone, non-commercial), so the files are a **manual-placement input**: put one CSV per zone in the format above. Lifecycle vs. direct emission factors were not recorded. Not redistributed (git-ignored). |",
+        "| Hourly carbon intensity, zones " + ", ".join(CFG["workload"]["carbon"]["zones"]) + " | `data/raw/carbon/<ZONE>.csv` | Supplied by the user (Electricity Maps; files dated 2026-10-04). Columns `timestamp` (UTC), `carbon_intensity` (gCO2eq/kWh), `renewable_pct` (%). Historical values, not forecasts. Multi-zone history requires a paid/trial Electricity Maps API key (`/v3/carbon-intensity/past-range`, header `auth-token`; free tier = last 24 h of one zone, non-commercial), so the files are a **manual-placement input**: put one CSV per zone in the format above. Checked on 2026-10-23 against the API (`ml/fetch_carbon.py`, academic key): lifecycle emission factors, flow-traced; 88 % of zone-hours identical, mean absolute difference ≤ 0.2 % per zone (later revisions). Not redistributed (git-ignored). |",
         "",
         f"Integrity: {('all ' + str(st['checksums']['files_checked']) + ' raw Google parts match the official SHA256SUM') if 'checksums' in st and not st['checksums']['mismatches'] else 'see checksums section' if 'checksums' in st else 'not yet verified (run --steps checksums)'}.",
         "",

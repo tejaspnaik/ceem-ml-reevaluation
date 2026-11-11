@@ -11,12 +11,13 @@ import java.util.TreeMap;
 
 /**
  * Hourly carbon intensity per zone (gCO2eq/kWh) from data/predictions/carbon_forecasts.csv: observed values for
- * accounting (A-08) and GBR forecasts of the next hour for decisions. Simulation time t maps to dataset hour
- * windowStartHour + floor(t / 3600).
+ * accounting (A-08) and GBR forecasts for decisions: of the next hour, and (if the file has ci_hat_h1..ci_hat_hH
+ * columns) of each hour up to H ahead. Simulation time t maps to dataset hour windowStartHour + floor(t / 3600).
  */
 public final class CarbonSeries {
     private final Map<String, double[]> observed;
     private final Map<String, double[]> forecastNext;
+    private final Map<String, double[][]> ahead = new HashMap<>();   // zone -> [k-1][hour]: forecast of hour+k made at hour
     private final int startHour;
     private final int hours;
 
@@ -29,26 +30,66 @@ public final class CarbonSeries {
 
     public static CarbonSeries load(Path csv, int windowStartHour) throws IOException {
         Map<String, TreeMap<Integer, double[]>> rows = new HashMap<>();
+        List<Integer> aheadCols = new java.util.ArrayList<>();
         try (BufferedReader r = Files.newBufferedReader(csv)) {
             String header = r.readLine();
             if (!header.startsWith("hour,zone,ci_obs,ci_hat_next")) {
                 throw new IOException("unexpected carbon header: " + header);
             }
+            String[] h = header.split(",");
+            for (int k = 1; List.of(h).contains("ci_hat_h" + k); k++) {
+                aheadCols.add(List.of(h).indexOf("ci_hat_h" + k));
+            }
             for (String line; (line = r.readLine()) != null; ) {
                 String[] c = line.split(",");
-                rows.computeIfAbsent(c[1], z -> new TreeMap<>())
-                        .put(Integer.parseInt(c[0]), new double[]{Double.parseDouble(c[2]), Double.parseDouble(c[3])});
+                double[] v = new double[2 + aheadCols.size()];
+                v[0] = Double.parseDouble(c[2]);
+                v[1] = Double.parseDouble(c[3]);
+                for (int k = 0; k < aheadCols.size(); k++) {
+                    v[2 + k] = Double.parseDouble(c[aheadCols.get(k)]);
+                }
+                rows.computeIfAbsent(c[1], z -> new TreeMap<>()).put(Integer.parseInt(c[0]), v);
             }
         }
         Map<String, double[]> obs = new HashMap<>(), next = new HashMap<>();
+        Map<String, double[][]> ahead = new HashMap<>();
         rows.forEach((zone, byHour) -> {
             if (byHour.firstKey() != 0 || byHour.lastKey() != byHour.size() - 1) {
                 throw new IllegalStateException("carbon hours of zone " + zone + " are not contiguous from 0");
             }
             obs.put(zone, byHour.values().stream().mapToDouble(v -> v[0]).toArray());
             next.put(zone, byHour.values().stream().mapToDouble(v -> v[1]).toArray());
+            double[][] a = new double[aheadCols.size()][];
+            for (int k = 0; k < a.length; k++) {
+                int col = 2 + k;
+                a[k] = byHour.values().stream().mapToDouble(v -> v[col]).toArray();
+            }
+            ahead.put(zone, a);
         });
-        return new CarbonSeries(obs, next, windowStartHour);
+        CarbonSeries cs = new CarbonSeries(obs, next, windowStartHour);
+        cs.ahead.putAll(ahead);
+        return cs;
+    }
+
+    /** Longest forecast horizon available (hours); 0 if the file has only ci_hat_next. */
+    public int horizon() {
+        return ahead.isEmpty() ? 0 : ahead.values().iterator().next().length;
+    }
+
+    /**
+     * Intensity of the hour containing time `target` as known at time `now`: observed for the current hour (A-08),
+     * the k-hour-ahead forecast issued at now's hour otherwise; beyond the horizon the longest forecast is used.
+     */
+    public double forecastAt(String zone, double now, double target) {
+        int k = hour(target) - hour(now);
+        if (k <= 0) {
+            return observed(zone, now);
+        }
+        double[][] a = ahead.get(zone);
+        if (a == null || a.length == 0) {
+            return forecastNext(zone, now);
+        }
+        return a[Math.min(k, a.length) - 1][hour(now)];
     }
 
     /** Dataset hour of simulation time t, clamped to the available data. */

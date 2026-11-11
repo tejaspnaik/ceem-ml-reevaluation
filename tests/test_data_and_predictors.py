@@ -34,6 +34,15 @@ def test_accuracy_and_error_metrics_hand_example():
     assert s["accuracy_pct"] == pytest.approx(80.0)        # 100 * (1 - 2/10)
 
 
+def test_fetch_carbon_rows_to_pipeline_format():
+    from fetch_carbon import to_frame
+    ci = [{"zone": "DE", "datetime": "2019-05-02T04:00:00.000Z", "carbonIntensity": 300, "isEstimated": False, "emissionFactorType": "lifecycle"},
+          {"zone": "DE", "datetime": "2019-05-02T03:00:00.000Z", "carbonIntensity": 365, "isEstimated": True, "emissionFactorType": "lifecycle"}]
+    df = to_frame(ci, [{"datetime": "2019-05-02T03:00:00.000Z", "renewablePercentage": 50}])
+    assert list(df.columns[:3]) == ["timestamp", "carbon_intensity", "renewable_pct"]      # what step_carbon reads
+    assert df.carbon_intensity.tolist() == [365, 300] and df.renewable_pct.iloc[0] == 50 and np.isnan(df.renewable_pct.iloc[1])
+
+
 def test_carbon_schema_and_alignment():
     (f,) = need("data/processed/carbon_hourly.csv")
     c = pd.read_csv(f)

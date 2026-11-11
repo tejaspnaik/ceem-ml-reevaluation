@@ -16,7 +16,10 @@ import java.util.Random;
 import org.ceemml.sim.policy.BasePolicy;
 import org.ceemml.sim.policy.CeemMlPolicy;
 import org.ceemml.sim.policy.DecisionLog;
+import org.ceemml.sim.policy.DvfsOnlyPolicy;
 import org.ceemml.sim.policy.EahPolicy;
+import org.ceemml.sim.policy.GreedyMinCiPolicy;
+import org.ceemml.sim.policy.LrMmtPolicy;
 import org.ceemml.sim.policy.RlsPolicy;
 import org.ceemml.sim.policy.SvcPolicy;
 import org.cloudbus.cloudsim.DatacenterCharacteristics;
@@ -34,6 +37,9 @@ public final class Simulation {
     public static Result run(SimConfig cfg, Path scenario, int windowStartHour, double[][] q, double epsilon,
                              DecisionLog log) throws Exception {
         List<TaskSpec> tasks = TaskSpec.load(scenario, cfg.dbl("deadline_factor"));
+        if (List.of("NPA", "DVFS_ONLY").contains(cfg.str("algorithm"))) {
+            cfg = cfg.with("sleep_empty", "false");          // no power management: hosts are never switched off
+        }
         CloudSim.init(1, Calendar.getInstance(), false);
         Log.disable();
         List<DvfsPowerHost> hosts = buildHosts(cfg);
@@ -42,6 +48,10 @@ public final class Simulation {
             case "EAH" -> new EahPolicy(hosts, cfg, log);
             case "SVC" -> new SvcPolicy(hosts, cfg, log);
             case "RLS" -> new RlsPolicy(hosts, cfg, log, q, epsilon, cfg.integer("seed"));
+            case "NPA" -> new SvcPolicy(hosts, cfg, log);
+            case "DVFS_ONLY" -> new DvfsOnlyPolicy(hosts, cfg, log);
+            case "LR_MMT" -> new LrMmtPolicy(hosts, cfg, log);
+            case "GREEDY_MIN_CI" -> new GreedyMinCiPolicy(hosts, cfg, log);
             default -> throw new IllegalArgumentException("unknown algorithm " + cfg.str("algorithm"));
         };
         DatacenterCharacteristics ch = new DatacenterCharacteristics("x86", "Linux", "Xen", hosts, 10.0, 3.0, 0.05,

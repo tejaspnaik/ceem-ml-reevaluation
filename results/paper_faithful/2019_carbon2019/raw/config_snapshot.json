@@ -1,0 +1,468 @@
+{
+  "timestamp": "2026-10-31T18:36:55",
+  "python": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26100-SP0",
+  "java": "openjdk version \"17.0.20.1\" 2026-08-18",
+  "configs": {
+    "replication": {
+      "seed": 42,
+      "trace": 2019,
+      "paths": {
+        "raw_task_events": "data/raw/google2019/tasks_2019.csv",
+        "raw_task_usage": "data/raw/google2019",
+        "raw_carbon": "data/raw/carbon2019",
+        "raw_google2019": "data/raw/google2019/2019.csv",
+        "interim": "data/2019_carbon2019/interim",
+        "processed": "data/2019_carbon2019/processed",
+        "predictions": "data/2019_carbon2019/predictions",
+        "models": "models/2019_carbon2019",
+        "results": "results/paper_faithful/2019_carbon2019",
+        "simulator_jar": "simulator/target/ceem-sim.jar"
+      },
+      "time": {
+        "hours_total": 696,
+        "split_fraction": 0.8,
+        "window_s": 300
+      },
+      "experiment": {
+        "algorithms": [
+          "CEEM_ML",
+          "EAH",
+          "SVC",
+          "RLS"
+        ],
+        "sources": [
+          "google"
+        ],
+        "task_counts": [
+          100,
+          250,
+          500,
+          750,
+          1000
+        ],
+        "seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "arrival_window_h": 1.0,
+        "test_window_start": 558,
+        "test_window_step": 12,
+        "run_cap_h": 24,
+        "parallel_runs": 6
+      },
+      "rls_training": {
+        "episodes": 40,
+        "train_window_start": 6,
+        "train_window_step": 12
+      },
+      "sensitivity": {
+        "seeds": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "task_count": 500,
+        "studies": {
+          "arrival_intensity": {
+            "source": "synthetic",
+            "algorithms": [
+              "CEEM_ML",
+              "EAH"
+            ],
+            "values": [
+              0.5,
+              1.0,
+              2.0,
+              4.0
+            ]
+          },
+          "thresholds": {
+            "algorithms": [
+              "CEEM_ML",
+              "EAH"
+            ],
+            "values": [
+              [
+                0.1,
+                0.7
+              ],
+              [
+                0.2,
+                0.8
+              ],
+              [
+                0.3,
+                0.9
+              ]
+            ]
+          },
+          "dvfs_levels": {
+            "algorithms": [
+              "CEEM_ML"
+            ],
+            "values": [
+              "none",
+              "two_level",
+              "full"
+            ]
+          },
+          "dvfs_rule": {
+            "algorithms": [
+              "CEEM_ML"
+            ],
+            "values": [
+              "objective",
+              "threshold"
+            ]
+          },
+          "carbon_variation": {
+            "algorithms": [
+              "CEEM_ML",
+              "EAH"
+            ],
+            "values": [
+              [
+                "DE",
+                "FR",
+                "IN-SO",
+                "PL",
+                "SE"
+              ],
+              [
+                "DE"
+              ]
+            ]
+          },
+          "weights": {
+            "algorithms": [
+              "CEEM_ML"
+            ],
+            "values": [
+              [
+                0.4,
+                0.4,
+                0.2,
+                true
+              ],
+              [
+                0.4,
+                0.4,
+                0.2,
+                false
+              ],
+              [
+                0.8,
+                0.0,
+                0.2,
+                false
+              ],
+              [
+                0.1,
+                0.7,
+                0.2,
+                false
+              ]
+            ]
+          },
+          "deadline_factor": {
+            "algorithms": [
+              "CEEM_ML",
+              "EAH"
+            ],
+            "values": [
+              1.1,
+              1.25,
+              1.5
+            ]
+          },
+          "sleep_power": {
+            "algorithms": [
+              "CEEM_ML",
+              "EAH"
+            ],
+            "values": [
+              0.0,
+              5.0,
+              15.0
+            ]
+          }
+        }
+      },
+      "profiles": {
+        "google2019": {
+          "trace": 2019,
+          "paths": {
+            "raw_task_events": "data/raw/google2019/tasks_2019.csv",
+            "raw_task_usage": "data/raw/google2019",
+            "interim": "data/2019/interim",
+            "processed": "data/2019/processed",
+            "predictions": "data/2019/predictions",
+            "models": "models/2019",
+            "results": "results/paper_faithful/2019"
+          },
+          "experiment": {
+            "sources": [
+              "google"
+            ]
+          }
+        },
+        "google2019_carbon2019": {
+          "trace": 2019,
+          "carbon_origin_utc": "2019-05-02T03:00:00+00:00",
+          "paths": {
+            "raw_task_events": "data/raw/google2019/tasks_2019.csv",
+            "raw_task_usage": "data/raw/google2019",
+            "raw_carbon": "data/raw/carbon2019",
+            "interim": "data/2019_carbon2019/interim",
+            "processed": "data/2019_carbon2019/processed",
+            "predictions": "data/2019_carbon2019/predictions",
+            "models": "models/2019_carbon2019",
+            "results": "results/paper_faithful/2019_carbon2019"
+          },
+          "experiment": {
+            "sources": [
+              "google"
+            ]
+          }
+        }
+      },
+      "carbon_origin_utc": "2019-05-02T03:00:00+00:00"
+    },
+    "hosts": {
+      "zones": [
+        "DE",
+        "FR",
+        "IN-SO",
+        "PL",
+        "SE"
+      ],
+      "hosts_per_zone": {
+        "S": 7,
+        "M": 7,
+        "L": 6
+      },
+      "types": {
+        "S": {
+          "cores": 8,
+          "ram_gb": 32,
+          "mips_per_core": 2300,
+          "p_idle_w": 58.2,
+          "p_max_w": 171.0,
+          "spec": "Hitachi HA8000/RS110-hHM, 1x Xeon E5-2470, https://www.spec.org/power_ssj2008/results/res2012q3/power_ssj2008-20120724-00515.html"
+        },
+        "M": {
+          "cores": 12,
+          "ram_gb": 48,
+          "mips_per_core": 2300,
+          "p_idle_w": 56.2,
+          "p_max_w": 205.0,
+          "spec": "Huawei RH2288 V2, 2x Xeon E5-2630, https://www.spec.org/power_ssj2008/results/res2012q2/power_ssj2008-20120612-00497.html"
+        },
+        "L": {
+          "cores": 16,
+          "ram_gb": 64,
+          "mips_per_core": 2200,
+          "p_idle_w": 52.3,
+          "p_max_w": 240.0,
+          "spec": "Huawei RH2288 V2, 2x Xeon E5-2660, https://www.spec.org/power_ssj2008/results/res2012q2/power_ssj2008-20120321-00448.html"
+        }
+      },
+      "bw_mbps": 1000,
+      "vm_bw_mbps": 10,
+      "storage_gb": 1000,
+      "vm_image_gb": 2.5,
+      "sleep_power_w": 0.0,
+      "dvfs": {
+        "full": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            0.875,
+            0.957
+          ],
+          [
+            0.75,
+            0.86
+          ],
+          [
+            0.625,
+            0.784
+          ],
+          [
+            0.5,
+            0.698
+          ],
+          [
+            0.375,
+            0.644
+          ]
+        ],
+        "two_level": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            0.5,
+            0.698
+          ]
+        ],
+        "none": [
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    "workload": {
+      "google": {
+        "time_origin_utc": "2026-09-05T03:00:00+00:00",
+        "min_duration_s": 300,
+        "max_duration_s": 21600,
+        "scale": {
+          "cpu_cores": 16,
+          "mem_gb": 64
+        },
+        "pool_tasks_per_window": 1500,
+        "usage_workers": 6
+      },
+      "google2019": {
+        "cell": "a",
+        "axis_origin_utc": "2019-05-02T03:00:00+00:00",
+        "trace_start_utc": "2019-05-01T07:00:00+00:00"
+      },
+      "carbon": {
+        "zones": [
+          "DE",
+          "FR",
+          "IN-SO",
+          "PL",
+          "SE"
+        ],
+        "units": "gCO2eq/kWh"
+      },
+      "synthetic": {
+        "tasks_per_seed": 1000,
+        "vm_type_probs": [
+          0.6,
+          0.25,
+          0.1,
+          0.05
+        ],
+        "mean_duration_min": 40,
+        "min_duration_s": 300,
+        "max_duration_s": 21600,
+        "util_beta": [
+          2,
+          5
+        ],
+        "ar_phi": 0.8,
+        "ar_sigma": 0.05
+      },
+      "vm_types": [
+        {
+          "vcpus": 1,
+          "ram_mb": 2048
+        },
+        {
+          "vcpus": 2,
+          "ram_mb": 4096
+        },
+        {
+          "vcpus": 4,
+          "ram_mb": 8192
+        },
+        {
+          "vcpus": 8,
+          "ram_mb": 16384
+        }
+      ],
+      "vm_mips_per_vcpu": 2200,
+      "util_floor": 0.005
+    },
+    "predictors": {
+      "dataset": {
+        "total_samples": 10000,
+        "train_samples": 8000,
+        "test_samples": 2000,
+        "cv_folds": 5
+      },
+      "lstm": {
+        "seq_len": 12,
+        "hidden": 32,
+        "layers": 1,
+        "lr": 0.001,
+        "batch_size": 64,
+        "max_epochs": 60,
+        "patience": 8,
+        "val_fraction": 0.1,
+        "seed": 42
+      },
+      "gbr": {
+        "lags": [
+          0,
+          1,
+          2,
+          23
+        ],
+        "renewable_lags": [
+          0,
+          1
+        ],
+        "n_estimators": 300,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "subsample": 0.8,
+        "loss": "squared_error",
+        "seed": 42
+      }
+    },
+    "scheduling": {
+      "interval_s": 300,
+      "u_min": 0.2,
+      "u_max": 0.8,
+      "cpu_allocation_ratio": 4.0,
+      "ram_allocation_ratio": 1.0,
+      "dvfs_levels": "full",
+      "sla": {
+        "deadline_factor": 1.25,
+        "delta": 0.05
+      },
+      "ceem_ml": {
+        "alpha0": 0.4,
+        "beta0": 0.4,
+        "gamma0": 0.2,
+        "lambda": 0.1,
+        "adaptive_weights": true,
+        "p_ref_w": 240.0,
+        "dvfs_rule": "objective"
+      },
+      "rls": {
+        "learning_rate": 0.1,
+        "discount": 0.9,
+        "epsilon_start": 1.0,
+        "epsilon_end": 0.05,
+        "epsilon_eval": 0.05,
+        "reward_weights": [
+          0.4,
+          0.4,
+          0.2
+        ]
+      }
+    }
+  }
+}

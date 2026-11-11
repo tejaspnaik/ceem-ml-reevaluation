@@ -13,10 +13,28 @@ models/
 results/raw/runs/
 results/raw/dev_probes/
 results/processed/
+data/2019*/
+results/2019*/raw/runs/
+results/2019*/processed/
+data/main/
+results/main/raw/runs/
+results/main/processed/
+results/main/forecast_ablation/*/runs/
+results/main/forecast_ablation/*/scenarios/
+results/paper_faithful/*/raw/runs/
 
 # Java / CloudSim build
 simulator/target/
 simulator/third_party/
+
+# LaTeX build files (paper/main.pdf is kept)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.out
+paper/*.synctex.gz
 
 # Secrets
 .env

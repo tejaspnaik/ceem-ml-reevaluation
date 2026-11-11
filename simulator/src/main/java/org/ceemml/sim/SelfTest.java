@@ -68,8 +68,8 @@ final class SelfTest {
         for (int i = 0; i < kv.length; i += 2) {
             p.setProperty(kv[i], kv[i + 1]);
         }
-        overrides.forEach(p::setProperty);
         p.setProperty("carbon_file", carbon.toString());
+        overrides.forEach(p::setProperty);                 // a test may bring its own carbon_file
         return Simulation.run(new SimConfig(p), scenario, 0, q, epsilon, DecisionLog.disabled());
     }
 

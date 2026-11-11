@@ -1,0 +1,7 @@
+data,target,model,n,rmse,mae,accuracy_pct,r2,rmse_reduction_vs_linear_pct,lstm_epochs
+Google 2011 (per task),"VM CPU utilisation, next 300 s",LSTM,2000,0.1383,0.086,70.6069,0.5861,-0.5087,
+Google 2011 (per task),"VM CPU utilisation, next 300 s",Persistence,2000,0.1483,0.0764,73.9018,0.5238,-7.7762,
+Google 2011 (per task),"VM CPU utilisation, next 300 s",Linear regression,2000,0.1376,0.0867,70.3788,0.5902,0.0,
+"Google 2019, cell a (hourly aggregate)","cell CPU utilisation, next hour",LSTM,139,0.0311,0.0242,95.78,0.6375,-2.1566,60.0
+"Google 2019, cell a (hourly aggregate)","cell CPU utilisation, next hour",Persistence,139,0.0343,0.0242,95.7852,0.5599,-12.5698,
+"Google 2019, cell a (hourly aggregate)","cell CPU utilisation, next hour",Linear regression,139,0.0305,0.0227,96.0403,0.6527,0.0,

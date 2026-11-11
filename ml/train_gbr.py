@@ -2,7 +2,9 @@
 day, pooled over zones (A-15). E(t) of Eq. 2 is not used: undefined in the paper, no grid-demand data (D-07).
 
 Training rows: target hour h+1 < split hour (556.8); later rows are left for evaluate_predictors.py.
-Outputs: results/processed/cv_gbr.csv (5-fold expanding-window CV over hours), models/gbr.joblib, models/gbr_meta.json
+With predictors.yaml gbr.horizons = H > 1, one direct model per horizon k = 1..H predicts C(h+k) from the same
+inputs (hour-of-day of h+k), trained on rows with h+k < split (A-76); k = 1 is the model above.
+Outputs: results/processed/cv_gbr.csv (5-fold expanding-window CV over hours, k = 1), models/gbr.joblib, models/gbr_meta.json
 Usage: python ml/train_gbr.py
 """
 import json
@@ -18,8 +20,8 @@ from sklearn.model_selection import TimeSeriesSplit
 from common import load_config, path, split_hour
 
 
-def features(carbon, g):
-    """One row per (zone, hour h) with inputs known at h and target C(h+1); NaN where lags/target don't exist."""
+def features(carbon, g, k=1):
+    """One row per (zone, hour h) with inputs known at h and target C(h+k); NaN where lags/target don't exist."""
     zones = sorted(carbon.zone.unique())
     frames = []
     for z in zones:
@@ -29,11 +31,11 @@ def features(carbon, g):
             f[f"ci_lag{lag}"] = d.ci.shift(lag).to_numpy()
         for lag in g["renewable_lags"]:
             f[f"ren_lag{lag}"] = d.renewable_pct.shift(lag).to_numpy()
-        hod = (pd.to_datetime(d.timestamp_utc).dt.hour.to_numpy() + 1) % 24     # hour of day of the target hour
+        hod = (pd.to_datetime(d.timestamp_utc).dt.hour.to_numpy() + k) % 24     # hour of day of the target hour
         f["hod_sin"], f["hod_cos"] = np.sin(2 * np.pi * hod / 24), np.cos(2 * np.pi * hod / 24)
         for zz in zones:
             f[f"zone_{zz}"] = float(z == zz)
-        f["target"] = d.ci.shift(-1).to_numpy()
+        f["target"] = d.ci.shift(-k).to_numpy()
         frames.append(f)
     return pd.concat(frames, ignore_index=True)
 
@@ -42,10 +44,10 @@ def feature_cols(df):
     return [c for c in df.columns if c not in ("hour", "zone", "target")]
 
 
-def train_rows(cfg):
+def train_rows(cfg, k=1):
     g = cfg["predictors"]["gbr"]
-    df = features(pd.read_csv(path(cfg, "processed") / "carbon_hourly.csv"), g).dropna()
-    return df[df.hour + 1 < split_hour(cfg)].sort_values(["hour", "zone"]), g
+    df = features(pd.read_csv(path(cfg, "processed") / "carbon_hourly.csv"), g, k).dropna()
+    return df[df.hour + k < split_hour(cfg)].sort_values(["hour", "zone"]), g
 
 
 def make_model(g):
@@ -72,9 +74,13 @@ def main():
 
     t0 = time.time()
     model = make_model(g).fit(train[cols], train.target)
+    ahead = {1: model}
+    for k in range(2, g["horizons"] + 1):
+        tk, _ = train_rows(cfg, k)
+        ahead[k] = make_model(g).fit(tk[cols], tk.target)
     models = path(cfg, "models")
     models.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"model": model, "features": cols}, models / "gbr.joblib")
+    joblib.dump({"model": model, "features": cols, "ahead": ahead}, models / "gbr.joblib")
     (models / "gbr_meta.json").write_text(json.dumps({
         "config": g, "features": cols, "n_train": len(train), "train_hours": [int(hours[0]), int(hours[-1])],
         "train_seconds": time.time() - t0, "sklearn": sklearn.__version__,

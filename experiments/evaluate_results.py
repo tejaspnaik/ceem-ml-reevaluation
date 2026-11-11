@@ -26,14 +26,14 @@ from common import load_config, md_table, path  # noqa: E402
 
 CFG = load_config()
 RES = path(CFG, "results")
-BASELINES = ["EAH", "SVC", "RLS"]
+BASELINES = [a for a in CFG["replication"]["experiment"]["algorithms"] if a != "CEEM_ML"]
 # metric: (label, unit, better)
 METRICS = {"energy_kwh": ("Total energy", "kWh", "lower"), "carbon_kg": ("Carbon emissions", "kgCO2", "lower"),
            "sla_violation_pct": ("SLA violation rate", "%", "lower"),
            "avg_util_active": ("Average server utilisation", "fraction", "higher")}
 EXTRA = ["avg_active_hosts", "migrations", "migration_time_s", "wh_per_task", "gco2_per_task", "mean_response_s",
          "mean_slowdown", "mean_queue_delay_s", "mean_freq_ratio_active", "makespan_s", "wakeups", "runtime_s",
-         "wl_forecast_mae", "ci_forecast_mae"]
+         "wl_forecast_mae", "ci_forecast_mae", "tasks_deferred", "mean_deferral_s", "decision_ms_mean", "decision_ms_max"]
 ALPHA = 0.01                                   # the paper's p < 0.01, applied after Holm correction
 
 
@@ -199,10 +199,10 @@ def main():
              f"Main matrix: {len(main_runs)} successful runs of {expected} planned; {len(failed)} failed.",
              f"Sensitivity runs: {len(sens)} successful.", "",
              "## Condition means (main matrix)", "", md_table(show.round(4)), "",
-             "## Improvement of CEEM-ML over each baseline, mean of the 10 per-condition values (%)", "",
+             f"## Improvement of CEEM-ML over each baseline, mean of the {len(means.groupby(level=[0, 1]))} per-condition values (%)", "",
              "Positive = CEEM-ML better. Utilisation: relative improvement; percentage-point change in improvements.csv.", "",
              md_table(piv.reset_index()), "",
-             "## Pooled paired tests (100 seed-paired runs per baseline; relative differences, SLA in pp)", "",
+             f"## Pooled paired tests ({int(stp.n.max())} seed-paired runs per baseline; relative differences, SLA in pp)", "",
              md_table(stp.round(4)), "",
              f"Per-condition tests (n = 10 pairs each, {int((st.scope == 'condition').sum())} tests): "
              f"{int(st[st.scope == 'condition']['significant_holm_0.01'].sum())} meet the pre-registered criterion "

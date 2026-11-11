@@ -43,6 +43,11 @@ public class EahPolicy extends BasePolicy {
         return consolidate(hostDemand(x -> measuredDemand(x, now)), x -> measuredDemand(x, now), now);
     }
 
+    /** Static threshold (THR): measured load of the VMs staying on h above U_max. */
+    protected boolean overloaded(DvfsPowerHost h, double load, Set<Vm> leaving, double now) {
+        return load > uMax * h.nominalMips();
+    }
+
     /** Hosts that can take `add` MIPS: reservations fit and planned utilisation stays within U_max. */
     protected List<DvfsPowerHost> feasible(Vm vm, double add, double[] d, Plan plan, Set<DvfsPowerHost> excluded,
                                            boolean activeOnly) {
@@ -74,20 +79,22 @@ public class EahPolicy extends BasePolicy {
         Plan plan = new Plan(hosts.size());
         Set<DvfsPowerHost> overloaded = new LinkedHashSet<>();   // host order: a HashSet of hosts iterates differently per JVM run
         for (DvfsPowerHost h : hosts) {
-            if (d[h.getId()] > uMax * h.nominalMips()) {
+            if (overloaded(h, d[h.getId()], Set.of(), now)) {
                 overloaded.add(h);
             }
         }
         for (DvfsPowerHost h : overloaded) {
             double load = d[h.getId()];
+            Set<Vm> leaving = new HashSet<>();
             for (Vm vm : mmtOrder(h)) {
-                if (load <= uMax * h.nominalMips()) {
+                if (!overloaded(h, load, leaving, now)) {
                     break;
                 }
                 double dv = estimate.applyAsDouble(vm);
                 DvfsPowerHost t = choose(vm, dv, d, plan, overloaded, false, true, now);
                 if (t != null) {
                     plan.move(vm, h, t, dv);
+                    leaving.add(vm);
                     load -= dv;
                     log.log(now, "OVERLOAD host %d U %.2f > %.2f: vm %d -> host %d (%s)", h.getId(),
                             d[h.getId()] / h.nominalMips(), uMax, vm.getId(), t.getId(), t.zone);

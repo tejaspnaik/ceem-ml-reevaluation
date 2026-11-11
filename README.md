@@ -7,7 +7,47 @@ Gradient-Boosting carbon-intensity forecasting driving carbon-aware VM placement
 
 This reproduces the *method and evaluation*, not the paper's numbers, which are treated as reference claims only.
 
-## Results at a glance
+## Main setup (profile `main`): Google 2019 + May 2019 carbon
+
+The main study uses Google 2019 cell a tasks with co-temporal May 2019 Electricity Maps data, for five zones in the
+cell's time zone: CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM and US-SE-SOCO. It compares 8 algorithms: CEEM-ML,
+EAH, SVC and RLS, plus NPA, DVFS-only, LR-MMT and greedy_min_ci (Eq. 7). Choices: A-73…A-77 in
+[docs/assumptions_and_deviations.md](docs/assumptions_and_deviations.md). Gap status: [GAP_CLOSURE.md](GAP_CLOSURE.md).
+Run it with `.\scripts\run_main.ps1`; outputs go to `results/main/`.
+
+The matrix has 400 runs (8 algorithms × 5 task counts × 10 seeds), all successful. The table gives totals over the
+50 runs of each method. Effective intensity = carbon ÷ energy.
+
+| Method | Energy (kWh) | Carbon (kg CO2e) | Eff. intensity (g/kWh) | SLA violations (% mean) | Migrations (mean) |
+|---|---|---|---|---|---|
+| CEEM-ML | 33.0 | 1.30 | 39 | 0.52 | 205 |
+| greedy_min_ci | 39.8 | 1.68 | 42 | 0.04 | 175 |
+| EAH | 37.4 | 11.2 | 301 | 0.04 | 157 |
+| LR-MMT | 37.3 | 11.2 | 301 | 0.11 | 157 |
+| RLS | 38.8 | 9.8 | 253 | 0.04 | 192 |
+| SVC | 65.3 | 21.1 | 323 | 1.15 | 0 |
+| DVFS-only | 1,102 | 344 | 313 | 1.40 | 0 |
+| NPA | 1,108 | 346 | 313 | 1.15 | 0 |
+
+* **The fair carbon-aware comparison is greedy_min_ci.** Against it, CEEM-ML cuts carbon by 22.5 % and energy by
+  17.0 % (both Holm p < 0.01). About 73 % of that carbon cut comes from using less energy.
+* Against the carbon-agnostic EAH, CEEM-ML cuts carbon by 88 %, but only 6 % of that comes from energy. The rest is
+  load moved to CA-ON (27 g/kWh).
+* CEEM-ML misses more deadlines: 0.52 % against 0.04 % for EAH and greedy_min_ci.
+* **Temporal shifting barely helps.** In the main matrix it deferred no task: the windows start only at 09:00 and
+  21:00 UTC, when the forecasts show no cleaner hour ahead, and at ρ = 1.25 only 1 % of tasks have an hour boundary
+  inside their slack. Study `shift_time_of_day` replays the same tasks against carbon data 0–9 h later, at ρ = 2
+  (fig14; not co-temporal, A-78). There, shifting acts only with all five zones and windows starting at 12/00 or
+  15/03 UTC. Carbon falls 1.2 % on average (not significant, n = 20 pairs) and SLA violations rise 0.42 pp. With PJM
+  alone it never defers.
+* **Exact optimiser check.** Greedy placement matches the MILP optimum at 20 VMs and is within 0.06 % at 40 VMs, but
+  it is 20.6 % worse at 60 VMs (`results/main/tables/milp_check.md`).
+* **Carbon forecasts.** The GBR beats persistence at every horizon from 1 to 12 h. From about 4 h ahead, "same hour
+  yesterday" is as good or better.
+
+The sections below describe the legacy setup (Google 2011 + 2026 carbon), which is the Phase 0 baseline.
+
+## Results at a glance (legacy 2011 setup)
 
 400 paired runs (4 algorithms × 2 workloads × 5 task counts × 10 seeds, all successful); mean of the per-condition
 improvements of CEEM-ML (positive = better). Details: [`docs/reproduction_report.md`](docs/reproduction_report.md).
@@ -23,6 +63,11 @@ improvements of CEEM-ML (positive = better). Details: [`docs/reproduction_report
   11.0 % against EAH, and with 15 W per sleeping host instead of 0 W they fall to 28.4 %.
 * CEEM-ML's DVFS saves energy but roughly doubles deadline misses on the Google trace (none on the synthetic workload).
 * The predictors do not reproduce 95.6 % accuracy or an 18.3 % RMSE gain: LSTM and GBR tie a linear regression.
+* Supplementary Google 2019 study (report §20). Hourly cell aggregate: next-hour cell utilisation is predicted with
+  95.8 % accuracy, but persistence scores the same. Real 2019 tasks (BigQuery export, whole pipeline rerun): smaller
+  and lighter than 2011's (mean VM utilisation 0.10 vs 0.28); CEEM-ML saves 14.8 % energy and 91 % carbon against EAH
+  with 0.5 % vs 0.04 % deadline misses; the LSTM still does not beat linear regression. With co-temporal May 2019
+  carbon data (Electricity Maps API) the carbon saving rises to 94.6 %; nothing else changes.
 * Energy and carbon improvements are significant at Holm-adjusted p < 0.01 against every baseline; SLA and
   utilisation are significantly *worse* against EAH and RLS.
 
@@ -51,8 +96,9 @@ python -m venv .venv
 .\scripts\verify_environment.ps1       # versions, imports, tiny model fits, simulator self-test, raw data present
 ```
 
-No API keys are used or stored. Electricity Maps history for several zones needs a paid or trial key, so the carbon
-files are a manual-placement input (see the dataset report).
+No API key is needed for the main results: the carbon files are a manual-placement input (see the dataset report).
+With Electricity Maps API access, `python ml\fetch_carbon.py --start <UTC> --out data\raw\<dir>` downloads the same
+format; it reads `EM_API_KEY` from the environment or the git-ignored `.env` and never writes the key anywhere.
 
 ## Running
 
@@ -62,7 +108,9 @@ files are a manual-placement input (see the dataset report).
 | **Train** LSTM + GBR, evaluate, forecast (Phase 4) | `.\scripts\train_models.ps1` | `models/lstm.pt`, `models/gbr.joblib`, `results/tables/predictor_metrics.*`, `data/predictions/` |
 | **Run CloudSim** experiments (Phase 8) | `.\scripts\run_simulations.ps1` (`-Plan main`, `sensitivity`, `demo`, `smoke`, `train-rls`) | `results/raw/runs/*/`, `results/raw/runs.csv`, `models/rls_qtable.csv` |
 | Statistics and figures (Phases 9–10) | `.\scripts\evaluate_results.ps1` | `results/tables/`, `results/figures/` |
-| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 18 Python + 11 Java tests |
+| Google 2019 study (optional, report §20) | `python ml\google2019.py`, `python experiments\run_experiments.py --plan google2019`, `python ml\google2019.py --steps compare` | `results/tables/google2019_*.{csv,md}` |
+| Same pipeline on 2019 per-task data (optional) | export with `scripts\bigquery\README.md`, then `.\scripts\run_google2019.ps1` | `data/2019/`, `models/2019/`, `results/2019/`, comparison in `results/tables/google2019_comparison.md` |
+| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 21 Python + 11 Java tests |
 | Everything | `.\experiments\run_all.ps1` | all of the above (~25 min) |
 
 A single simulation: `java -jar simulator\target\ceem-sim.jar results\raw\runs\<run_id>\run.properties`;
@@ -108,6 +156,7 @@ data/           raw/ (inputs, git-ignored)  interim/  processed/  predictions/
 docs/           specification, assumptions, dataset report, protocol, reproduction report, professor brief
 experiments/    run_experiments.py  evaluate_results.py  make_figures.py  run_all.ps1
 ml/             common.py  prepare_data.py  train_lstm.py  train_gbr.py  evaluate_predictors.py  predict.py
+                google2019.py (supplementary 2019 study)
 models/         lstm.pt  gbr.joblib  rls_qtable.csv  (+ training metadata)
 results/        raw/  processed/  tables/  figures/
 scripts/        verify_environment  download_google_trace  prepare_data  train_models  build_simulator

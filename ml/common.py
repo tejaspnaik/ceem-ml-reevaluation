@@ -10,9 +10,23 @@ CONFIG_NAMES = ("replication", "hosts", "workload", "predictors", "scheduling")
 
 
 def load_config():
-    """configs/*.yaml, or the directory in CEEM_CONFIG_DIR (used by the end-to-end test to redirect all outputs)."""
+    """configs/*.yaml, or the directory in CEEM_CONFIG_DIR (used by the end-to-end test to redirect all outputs);
+    CEEM_PROFILE=<name> overlays replication.yaml `profiles.<name>` (e.g. google2019: other trace, separate outputs);
+    a profile's `hosts:`, `workload:`, `predictors:` or `scheduling:` section overlays that file instead."""
     d = Path(os.environ.get("CEEM_CONFIG_DIR", ROOT / "configs"))
-    return {n: yaml.safe_load((d / f"{n}.yaml").read_text(encoding="utf-8")) for n in CONFIG_NAMES}
+    cfg = {n: yaml.safe_load((d / f"{n}.yaml").read_text(encoding="utf-8")) for n in CONFIG_NAMES}
+    if profile := os.environ.get("CEEM_PROFILE"):
+        over = cfg["replication"]["profiles"][profile]
+        for n in CONFIG_NAMES[1:]:
+            _merge(cfg[n], over.get(n, {}))
+        _merge(cfg["replication"], {k: v for k, v in over.items() if k not in CONFIG_NAMES})
+    return cfg
+
+
+def _merge(base, over):
+    for k, v in over.items():
+        base[k] = _merge(base.get(k, {}), v) if isinstance(v, dict) else v
+    return base
 
 
 def path(cfg, key):

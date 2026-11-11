@@ -1,10 +1,12 @@
 # Top-level reproduction settings (see docs/assumptions_and_deviations.md for every A-xx / D-xx id).
 seed: 42                                  # data sampling + ML training
+trace: 2011                               # Google trace generation read by ml/prepare_data.py (profile google2019: 2019)
 
 paths:
   raw_task_events: data/raw/google_task_events/task_events   # clusterdata-2011-2 task_events (A-01)
   raw_task_usage: data/raw/google_trace                      # clusterdata-2011-2 task_usage  (A-01)
   raw_carbon: data/raw/carbon                                 # Electricity Maps zone CSVs     (A-06)
+  raw_google2019: data/raw/google2019/2019.csv                # clusterdata_2019 cell aggregate (A-64)
   interim: data/interim
   processed: data/processed
   predictions: data/predictions
@@ -62,3 +64,74 @@ sensitivity:                              # supplementary studies (Phase 8.3), G
     sleep_power:                          # W per sleeping host; assumption bracket, no verified S3 measurement (A-26)
       algorithms: [CEEM_ML, EAH]
       values: [0.0, 5.0, 15.0]
+
+profiles:                                 # CEEM_PROFILE=<name> overlays these keys (ml/common.py: load_config)
+  google2019:                             # same pipeline on Google 2019 per-task data (scripts/bigquery), own outputs (A-68..A-71)
+    trace: 2019
+    paths:
+      raw_task_events: data/raw/google2019/tasks_2019.csv
+      raw_task_usage: data/raw/google2019
+      interim: data/2019/interim
+      processed: data/2019/processed
+      predictions: data/2019/predictions
+      models: models/2019
+      results: results/2019
+    experiment:
+      sources: [google]                   # the synthetic source does not depend on the trace
+  google2019_carbon2019:                  # as google2019, with the co-temporal May 2019 carbon data (ml/fetch_carbon.py, A-72)
+    trace: 2019
+    carbon_origin_utc: "2019-05-02T03:00:00+00:00"   # = workload.yaml google2019.axis_origin_utc: same real hour as the tasks
+    paths:
+      raw_task_events: data/raw/google2019/tasks_2019.csv
+      raw_task_usage: data/raw/google2019
+      raw_carbon: data/raw/carbon2019
+      interim: data/2019_carbon2019/interim
+      processed: data/2019_carbon2019/processed
+      predictions: data/2019_carbon2019/predictions
+      models: models/2019_carbon2019
+      results: results/2019_carbon2019
+    experiment:
+      sources: [google]
+  main:                                   # MAIN SETUP: 2019 cell a tasks + co-temporal May 2019 carbon, Eastern-time zones (A-73..A-77)
+    trace: 2019
+    carbon_origin_utc: "2019-05-02T03:00:00+00:00"
+    paths:
+      raw_task_events: data/raw/google2019/tasks_2019.csv
+      raw_task_usage: data/raw/google2019
+      raw_carbon: data/raw/carbon2019_et  # ml/fetch_carbon.py --zones ... (A-73)
+      interim: data/main/interim
+      processed: data/main/processed
+      predictions: data/main/predictions
+      models: models/main
+      results: results/main
+    experiment:
+      sources: [google]
+      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI]   # + 4 baselines (A-75)
+    sensitivity:
+      studies:
+        carbon_variation:
+          values: [[CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM, US-SE-SOCO], [US-MIDA-PJM]]
+        temporal_shift:                   # CEEM-ML only: (deadline factor, temporal shifting, zones) (A-74)
+          algorithms: [CEEM_ML]
+          values: [[1.25, false, all], [1.25, true, all], [2.0, false, all], [2.0, true, all], [4.0, false, all],
+                   [4.0, true, all], [1.25, false, US-MIDA-PJM], [1.25, true, US-MIDA-PJM], [2.0, false, US-MIDA-PJM],
+                   [2.0, true, US-MIDA-PJM], [4.0, false, US-MIDA-PJM], [4.0, true, US-MIDA-PJM]]
+        shift_time_of_day:                # CEEM-ML, rho = 2: same tasks, carbon replayed 0/3/6/9 h later, so windows
+          algorithms: [CEEM_ML]           # start every 3 h of the day (09/21 UTC + offset); not co-temporal (A-78)
+          values: [[2.0, false, all, 0], [2.0, true, all, 0], [2.0, false, all, 3], [2.0, true, all, 3],
+                   [2.0, false, all, 6], [2.0, true, all, 6], [2.0, false, all, 9], [2.0, true, all, 9],
+                   [2.0, false, US-MIDA-PJM, 0], [2.0, true, US-MIDA-PJM, 0], [2.0, false, US-MIDA-PJM, 3],
+                   [2.0, true, US-MIDA-PJM, 3], [2.0, false, US-MIDA-PJM, 6], [2.0, true, US-MIDA-PJM, 6],
+                   [2.0, false, US-MIDA-PJM, 9], [2.0, true, US-MIDA-PJM, 9]]
+    hosts:
+      # America/New_York-time zones (cell a), at most 5 % estimated hours in May 2019; NYIS and CA-QC are 100 % estimated (A-73)
+      zones: [CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM, US-SE-SOCO]
+    workload:
+      carbon:
+        zones: [CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM, US-SE-SOCO]
+    predictors:
+      gbr:
+        horizons: 24                      # direct 1..24 h carbon forecasts for temporal shifting (A-76)
+    scheduling:
+      ceem_ml:
+        temporal_shift: true              # A-74

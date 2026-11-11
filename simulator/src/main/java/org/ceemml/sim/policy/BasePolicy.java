@@ -60,6 +60,11 @@ public abstract class BasePolicy extends PowerVmAllocationPolicyAbstract {
     public void afterStart(DvfsPowerHost host, Vm vm, double now) {
     }
 
+    /** Time at which an arriving task is released for placement; later than now = deferred (temporal shifting). */
+    public double releaseTime(TaskSpec task, double now) {
+        return now;
+    }
+
     /** alpha, beta, gamma, SLA risk for intervals.csv (NaN where a policy has none). */
     public double[] intervalExtras(double now) {
         return new double[]{Double.NaN, Double.NaN, Double.NaN, Double.NaN};

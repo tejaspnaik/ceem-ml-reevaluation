@@ -29,6 +29,8 @@ import org.cloudbus.cloudsim.Vm;
  *     U_max (A-36).</li>
  * <li>Feedback (Eq. 8): alpha, beta, gamma are re-weighted every tick from expected load, carbon level and the online
  *     SLA risk (A-34).</li>
+ * <li>Temporal shifting (optional, A-74): a delay-tolerant task may start later, at an hour boundary no later than
+ *     deadline - duration, when the multi-hour carbon forecast for its run is lower by at least shift_min_gain.</li>
  * </ul>
  * Only information available at decision time is used: forecasts built from past windows/hours, observed past
  * carbon, and the current state of the simulated data centre.
@@ -43,6 +45,8 @@ public final class CeemMlPolicy extends BasePolicy {
     private final boolean thresholdDvfs;
     private final double sigmaU;
     private final double sigmaPrior;
+    private final boolean temporalShift;
+    private final double shiftMinGain;
     private double alpha;
     private double beta;
     private double gamma;
@@ -64,6 +68,8 @@ public final class CeemMlPolicy extends BasePolicy {
         thresholdDvfs = cfg.str("ceem.dvfs_rule", "objective").equals("threshold");
         sigmaU = cfg.dbl("ceem.sigma_u");
         sigmaPrior = cfg.dbl("ceem.sigma_prior");
+        temporalShift = cfg.bool("ceem.temporal_shift", false);
+        shiftMinGain = cfg.dbl("ceem.shift_min_gain", 0.0);
         double s = a0 + b0 + g0;
         alpha = a0 / s;
         beta = b0 / s;
@@ -83,6 +89,51 @@ public final class CeemMlPolicy extends BasePolicy {
         log.log(now, "PLACE task %s -> host %d (%s/%s, C^=%.0f) dF=%.5f [dE %.4f dC %.4f dR %.4f]; next best %s",
                 task.id, e.h.getId(), e.h.zone, e.h.type, ciHat.get(e.h.zone), e.f, e.dE, e.dC, e.dR, describe(ranked));
         return e.h;
+    }
+
+    /**
+     * Temporal shifting (A-74): candidate starts are now and every hour boundary up to deadline - duration (the task
+     * must still meet its deadline at full speed). Each is scored by the forecast intensity of the cleanest zone over
+     * the task's nominal run, hour by hour (overlap-weighted); the earliest start wins ties. The task is deferred
+     * only if the best score is at least shift_min_gain (relative) below starting now.
+     */
+    @Override
+    public double releaseTime(TaskSpec task, double now) {
+        if (!temporalShift || !task.flexible) {
+            return now;
+        }
+        double latest = task.deadline - task.duration;
+        double nowScore = runIntensity(now, task.duration, now);
+        double best = now;
+        double bestScore = nowScore;
+        for (double s = (Math.floor((now + 1e-6) / 3600.0) + 1) * 3600.0; s <= latest + 1e-6; s += 3600.0) {
+            double score = runIntensity(s, task.duration, now);
+            if (score < bestScore - 1e-9) {
+                best = s;
+                bestScore = score;
+            }
+        }
+        if (best > now && bestScore <= (1 - shiftMinGain) * nowScore) {
+            log.log(now, "DEFER task %s to t=%.0f: forecast run intensity %.1f vs %.1f now", task.id, best, bestScore,
+                    nowScore);
+            return best;
+        }
+        return now;
+    }
+
+    /** Overlap-weighted mean over [start, start + duration] of the lowest zone intensity known at `now`. */
+    private double runIntensity(double start, double duration, double now) {
+        double sum = 0;
+        for (double a = start; a < start + duration - 1e-9; ) {
+            double b = Math.min(start + duration, (Math.floor((a + 1e-6) / 3600.0) + 1) * 3600.0);
+            double c = Double.MAX_VALUE;
+            for (String z : dc.zones()) {
+                c = Math.min(c, dc.carbon().forecastAt(z, now, a));
+            }
+            sum += c * (b - a);
+            a = b;
+        }
+        return sum / duration;
     }
 
     /** A new VM may need a higher frequency than the host's current P-state: raise it if so (never lowered here). */
