@@ -111,6 +111,9 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
       studies:
         carbon_variation:
           values: [[CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM, US-SE-SOCO], [US-MIDA-PJM]]
+        clean_capacity:                   # shrink the cleanest zone (A-80): [zone, share of its 20 hosts kept]
+          algorithms: [CEEM_ML, EAH, GREEDY_MIN_CI]
+          values: [[CA-ON, 1.0], [CA-ON, 0.5], [CA-ON, 0.25], [CA-ON, 0.1]]
         temporal_shift:                   # CEEM-ML only: (deadline factor, temporal shifting, zones) (A-74)
           algorithms: [CEEM_ML]
           values: [[1.25, false, all], [1.25, true, all], [2.0, false, all], [2.0, true, all], [4.0, false, all],

@@ -1,0 +1,174 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs,array,tabularx,xltabular}
+\usepackage{amsmath}
+\usepackage{enumitem,microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\usepackage{parskip}
+\setlist{itemsep=2pt,topsep=3pt}
+
+\title{\textbf{CEEM-ML: the original paper vs.\ this project}\\[2pt]\large What was published, what was rebuilt,
+and what was added}
+\author{Tejas Pnaik}
+\date{15 November 2026}
+
+\begin{document}
+\maketitle
+
+\section*{In one paragraph}
+The original paper proposes CEEM-ML, a machine-learning scheduler for green cloud data centres, and reports large
+savings in a simulation that it does not describe in enough detail to repeat. This project rebuilds CEEM-ML in the same
+simulator, fills every gap with a documented choice, runs it on real matched data against a wider set of baselines,
+and adds the experiments the original lacks: forecast baselines, ablations, sensitivity studies, an exact-optimiser
+check and rigorous statistics. The rebuild confirms that CEEM-ML saves energy and carbon, but shows that the savings
+come from frequency scaling and from running work in the cleanest grid region, not from the machine-learning
+forecasts. It also shows that CEEM-ML misses \emph{more} deadlines, not fewer, explains why, and fixes a third of it.
+
+\section{The original paper}
+\textbf{Reference.} S.~Santhiya, P.~Kulanthaisamy, S.~Mahesh, V.\,S.~Prakash, J.\,S.~Merlin and R.~Naveenkumar,
+``A Machine Learning--Based Approach for Carbon Efficiency and Energy Minimization in Green Cloud Computing'',
+\emph{Proc.\ 4th ICICACS}, IEEE, 2026, pp.~1--6.
+
+\subsection*{What it proposes}
+CEEM-ML has five parts, each given as an equation or a figure in the paper:
+\begin{enumerate}
+  \item \textbf{Workload forecast} (Eq.~1): an LSTM predicts the next CPU load from the previous $n$ values.
+  \item \textbf{Carbon forecast} (Eq.~2): gradient-boosting regression (GBR) predicts the next carbon intensity from the
+        current intensity, energy mix and time.
+  \item \textbf{Power and carbon model} (Eqs.~3--4): linear server power between idle and peak; carbon $=$ energy
+        $\times$ predicted intensity.
+  \item \textbf{Multi-objective scheduling} (Eqs.~5, 7, 8): minimise
+        $F=\alpha E + \beta\,\mathrm{CO_2} + \gamma\,\mathrm{SLA} + \lambda E_\text{migration}$ with weights that adapt to
+        load, carbon level and SLA risk, subject to utilisation bounds and $\mathrm{SLA}\le\delta$; place work on the
+        node with the lowest predicted carbon intensity.
+  \item \textbf{Consolidation and DVFS} (Eq.~6): empty under-used servers and put them to sleep; lower CPU voltage and
+        frequency, with dynamic power $\propto V^2 f$.
+\end{enumerate}
+
+\subsection*{How it was evaluated}
+CloudSim 5.0; 100 heterogeneous hosts (8--16 cores, 32--64\,GB, DVFS); 100 to 1000 tasks; ``Google Cluster Trace''
+workloads plus Poisson-generated synthetic ones; carbon data from ``ElectricityMap''; baselines EAH (energy-aware
+heuristic), SVC (static consolidation) and RLS (Q-learning); forecasters trained on 10,000 samples with an 80/20 split
+and 5-fold cross-validation; significance by $t$-test at $p<0.01$.
+
+\subsection*{What it claims}
+\begin{center}\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Claim (vs.\ heuristic schedulers) & Reported \\
+\midrule
+Energy consumption & $-27.9$\,\% \\
+Carbon emissions & $-30.6$\,\% \\
+Server utilisation & $+21.4$\,\% \\
+SLA violations & $-17.2$\,\% \\
+Forecast accuracy & 95.6\,\% \\
+RMSE vs.\ standalone regression & $-18.3$\,\% \\
+Significance & $p<0.01$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{What it leaves out}
+The paper gives no hyper-parameters, random seeds or number of repetitions; no weight-update rule, thresholds,
+deadline definition or sleep power; no trace version, carbon period or grid regions; no baseline internals; no
+ablation or forecast baseline; and no code. Several figures do not match the described experiments, and its 19
+references are about smart buildings rather than cloud scheduling. Without these details, nobody can tell which part
+of CEEM-ML produces the savings, or repeat the result.
+
+\section{What this project rebuilt, and how the gaps were filled}
+Every missing detail was filled with a documented, justified choice (80 entries in the assumption register,
+\texttt{docs/assumptions\_and\_deviations.md}). The main ones:
+
+\textbf{Data.} The 2019 Google cluster trace (cell a), filtered to 69,337 tasks that ran once and lasted 5\,min--6\,h,
+with their real CPU usage every 5 minutes. Carbon intensity from Electricity Maps for the \emph{same} hours (2--31 May
+2019), so the workload and the grid it runs on are from the same moment. Five grid regions in the trace's time zone,
+from Ontario (27\,g/kWh) to the US South-East (489\,g/kWh), 20 servers each. Only free data was used.
+
+\textbf{Simulator and power model.} CloudSim 5.0 pinned to an exact commit. Server power uses SPECpower measurements of
+three real 2012 Xeon servers, combined with the paper's own $V^2f$ law over six published frequency levels. Empty servers
+sleep (0\,W by default, bracketed up to 15\,W). Energy is integrated exactly between events, and carbon uses the
+\emph{observed} intensity of each server's region.
+
+\textbf{Forecasters.} The LSTM (1 layer, 32 units) predicts each VM's next 5-minute load from its last 12; the GBR predicts
+the next hour's carbon intensity from recent hours, the renewable share, hour of day and region. Both are trained on the
+first 80\,\% of the timeline only, so no future data leaks into training.
+
+\textbf{CEEM-ML itself.} Every 5 minutes it reads the forecasts, adapts its weights, moves VMs off overloaded servers to
+where $F$ grows least, empties under-used servers if that lowers $F$, and picks for each server the lowest frequency whose
+predicted risk of slowing VMs stays within $\delta=0.05$. New VMs go where $F$ grows least.
+
+\textbf{Baselines.} The paper's three (EAH, SVC, RLS), fully specified, plus four that make the comparison fair:
+\begin{itemize}
+  \item \textbf{LR-MMT}, the standard CloudSim consolidation policy (Beloglazov \& Buyya), checked against CloudSim's
+        source code;
+  \item \textbf{Greedy cleanest-region}, which places every VM in the region with the lowest forecast intensity and
+        does nothing else clever. It answers the key question: how much of the carbon saving needs no ML?
+  \item \textbf{NPA} (no power saving) and \textbf{DVFS-only}, which bound what consolidation and frequency scaling
+        do on their own.
+\end{itemize}
+
+\textbf{Experimental design.} 8 schedulers $\times$ 5 load levels (100--1000 tasks) $\times$ 10 seeds $=$ 400 main runs,
+plus 695 ablation and sensitivity runs. A seed fixes the tasks, time window and server order identically for every
+scheduler, so differences come from the schedulers alone. All 1,095 runs completed, and rerunning them reproduces the
+results bit for bit.
+
+\input{comparison_section}
+
+\input{metrics_section}
+
+\section{Results side by side}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.2cm}X@{}}
+\toprule
+Claim & Paper & This project (vs.\ EAH unless stated) \\
+\midrule
+Energy & $-27.9$\,\% & $-12.9$\,\%; all of it from DVFS (without DVFS, CEEM-ML matches EAH) \\
+Carbon & $-30.6$\,\% & $-88.9$\,\%, but the greedy cleanest-region rule alone gets $-86.5$\,\%; drops to $-12.7$\,\%
+  with 15\,W sleep power \\
+Utilisation & $+21.4$\,\% & $+3.5$\,\%; no different from RLS \\
+SLA violations & $-17.2$\,\% & More: 0.51\,\% vs.\ 0.035\,\% of tasks \\
+Forecast accuracy & 95.6\,\% & LSTM 64.6\,\%, GBR 98.3\,\% \\
+RMSE vs.\ regression & $-18.3$\,\% & $+5.7$\,\% (LSTM) and $+4.8$\,\% (GBR): both \emph{worse} than linear regression \\
+Value of the ML forecasts & central claim & Persistence instead: energy $+1.9$\,\%, carbon $+3.1$\,\% \\
+Significance & $p<0.01$ & Energy and carbon: yes, on both tests after correction. SLA: CEEM-ML is worse \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Reading the results.} The direction of the energy and carbon claims holds, and both are significant. But
+their size depends on things the paper never states: how clean the cleanest region is, how much a sleeping server
+draws, and whether servers sit in several regions. The utilisation, SLA and forecasting claims do not hold.
+
+\section{Extra findings that the original could not have}
+\begin{itemize}
+  \item \textbf{Where the savings come from.} Switching DVFS off removes the energy saving; switching the carbon term
+        off, or putting all servers in one region, cuts the carbon saving from 95\,\% to 19--20\,\%.
+  \item \textbf{Forecasts barely matter.} Persistence forecasts change results by 2--3\,\%; perfect forecasts save no
+        further energy but cut missed deadlines from 0.51\,\% to 0.08\,\%.
+  \item \textbf{Why deadlines are missed, and a fix.} The DVFS rule caps the slowdown risk \emph{averaged over a server's
+        VMs}, so one heavy, under-forecast VM can be slowed among many idle ones. Capping each VM's risk cuts violations by
+        a third (0.51\,\% $\rightarrow$ 0.36\,\%) for 0.8\,\% more energy. Calibrating forecast errors with conformal
+        prediction adds no significant gain on top.
+  \item \textbf{Robustness of the carbon result.} With the cleanest region shrunk from 20 to 3 servers, CEEM-ML still
+        emits 76\,\% less carbon than EAH; VMs rarely move between regions (8 of 180 migrations per run).
+  \item \textbf{Greedy is near-optimal on small cases.} Against an exact optimiser it is optimal at 20 VMs, within
+        0.06\,\% at 40, but 20.6\,\% worse at 60 VMs.
+  \item \textbf{Shifting work to cleaner hours} barely helps ($-1.2$\,\%, not significant), consistent with recent
+        studies.
+  \item \textbf{Overhead is small:} 4\,ms per scheduling decision on average.
+\end{itemize}
+
+\section{Limits of the comparison}
+\begin{itemize}
+  \item Where the paper is silent, this project's choices may differ from what the authors did; the sensitivity studies
+        show how much several of them matter.
+  \item Simulation only, at light load (mean VM utilisation 0.115), on one month of one Google cell.
+  \item Moving VMs between regions is priced like moving them within one; this is rare at full capacity but common when
+        the clean region is small.
+  \item Sleep power is not measured but bracketed at 0--15\,W.
+\end{itemize}
+
+\end{document}

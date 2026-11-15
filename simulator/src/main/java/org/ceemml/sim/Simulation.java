@@ -69,7 +69,8 @@ public final class Simulation {
         List<String[]> layout = new ArrayList<>();
         for (String zone : cfg.strs("zones")) {
             for (String type : cfg.strs("host_types")) {
-                for (int k = 0; k < cfg.integer("host." + type + ".per_zone"); k++) {
+                String n = "host." + type + ".per_zone";
+                for (int k = 0; k < Integer.parseInt(cfg.str(n + "." + zone, cfg.str(n))); k++) {   // per-zone override
                     layout.add(new String[]{zone, type});
                 }
             }

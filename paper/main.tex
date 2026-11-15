@@ -23,14 +23,16 @@ savings, but the share due to the learned forecasts, rather than to consolidatio
 choice of where load runs, is rarely measured. We re-implement CEEM-ML, a recently proposed scheduler that couples
 an LSTM workload forecaster and a gradient-boosting carbon-intensity forecaster with carbon-aware placement,
 consolidation and DVFS, in CloudSim~5.0, and evaluate it against seven baselines on Google 2019 per-task traces
-with co-temporal hourly carbon intensity for five North-American grid zones (400 seed-paired runs, plus 435
+with co-temporal hourly carbon intensity for five North-American grid zones (400 seed-paired runs, plus 695
 ablation and sensitivity runs). CEEM-ML uses 12.9\,\% less energy and emits 88.9\,\% less carbon than an
 energy-aware consolidation heuristic, but a greedy rule that places every VM in the zone with the cleanest forecast
 already cuts carbon by 86.5\,\%. Ablations attribute the energy saving to DVFS (without it,
 CEEM-ML matches the heuristic) and the carbon saving to spatial placement; replacing both learned forecasters by
 persistence changes energy by only 1.9\,\% and carbon by 3.1\,\%, and neither model beats linear regression in
 forecast error. The carbon reduction falls from 95\,\% to 13--20\,\% when sleeping hosts draw 15\,W or all hosts
-share one grid zone. Learned forecasts are therefore not the main source of the savings, and reported gains of
+share one grid zone, but stays at 76\,\% when the clean zone keeps only 3 of its 20 hosts. CEEM-ML's excess SLA
+violations come from a risk budget set on the host average; capping each VM's risk cuts them by a third (0.8\,\% more
+energy), while calibrating forecast errors by conformal prediction adds no significant gain. Learned forecasts are therefore not the main source of the savings, and reported gains of
 carbon-aware schedulers should be accompanied by forecast and component ablations and stated power assumptions.
 \end{abstract}
 
@@ -67,7 +69,9 @@ per-task traces with co-temporal carbon data.
 weight, zone diversity) that attribute the energy saving to DVFS and the carbon saving to spatial placement.
 (iii)~A sensitivity analysis showing that sleep-state power and grid-zone diversity, both unstated in the original
 work, change the carbon reduction by a factor of five or more.
-(iv)~A check of each reported claim with seed-paired, multiplicity-corrected tests.
+(iv)~A diagnosis of the scheduler's SLA excess and a one-line fix (a per-VM risk cap), tested against conformally
+calibrated forecast errors.
+(v)~A check of each reported claim with seed-paired, multiplicity-corrected tests.
 
 \section{Related Work and Research Gap}
 \textbf{Energy-aware consolidation.} Beloglazov and Buyya~\cite{beloglazov2012} established dynamic VM
@@ -164,8 +168,8 @@ arrival windows (mean duration 0.40\,h, mean VM utilisation 0.115, 98\,\% fit a 
 \textbf{Split.} Chronological 80/20 on the 696-hour axis; forecasters and RLS see only the first 80\,\%; all evaluation
 windows lie in the last 20\,\%.
 \textbf{Matrix.} 8 algorithms $\times$ $N\in\{100,250,500,750,1000\}$ tasks $\times$ 10 seeds (400 runs). A seed
-fixes the test window, task sample and host order identically for all algorithms (paired design). Ablations: 100
-forecast-variant runs (all $N$, 10 seeds) and 335 sensitivity runs ($N=500$, 5 seeds). All 835 runs completed.
+fixes the test window, task sample and host order identically for all algorithms (paired design). Ablations: 300
+forecast and risk-model runs (all $N$, 10 seeds) and 395 sensitivity runs ($N=500$, 5 seeds). All 1{,}095 runs completed.
 \textbf{Statistics.} Seed-paired relative differences pooled over $N$ (50 pairs per comparison); paired $t$- and
 Wilcoxon~\cite{wilcoxon1945} tests with Holm correction~\cite{holm1979} over 28 tests; a difference is called
 significant only if both tests give $p<0.01$. Intervals are 95\,\% CIs.
@@ -264,6 +268,42 @@ EAH (reference) & -- & 0.747 & 0.035 & -- & -- \\
 \end{tabular}
 \end{table}
 
+\subsection{Can the SLA excess be removed?}
+Of the 135 tasks that miss their deadline under CEEM-ML, 92\,\% have a window above 0.375 utilisation (the lowest
+P-state), against 2.3\,\% of all tasks; in those windows the LSTM forecasts 0.72 on average where the true value is 0.97.
+The DVFS rule admits such throttling because it bounds the throttled fraction \emph{averaged over the host's VMs} by
+$\delta=0.05$: one VM that is almost surely slowed passes among twenty idle ones. We test two changes
+(Table~\ref{tab:risk}): a per-VM cap, $\max_i P(\text{VM } i \text{ throttled})\le\delta$, and split-conformal
+calibration~\cite{angelopoulos2023} of the forecast errors, which replaces the Gaussian tail by the empirical
+residuals of training-period tasks not used to fit the LSTM, binned by forecast level (Mondrian), since the 95\,\%
+error bound grows from 0.06--0.09 for forecasts below 0.25 to 0.26--0.44 above; the bins match the held-out split to
+within 0.04. The per-VM cap removes a third of the excess at 0.8\,\% more energy; conformal errors add a
+non-significant 0.06\,pp ($\pm$0.12) on top, and with the host-average budget change nothing significant.
+Tightening $\delta$ to 0.01 reaches 0.22\,\% at 5.7\,\% more energy, still 8.0\,\% below EAH. The remaining
+violations stem from load jumps that no forecast anticipates (perfect forecasts reach 0.08\,\%).
+
+\begin{table}[t]
+\caption{DVFS risk model of CEEM-ML (LSTM/GBR forecasts, 50 seed-paired runs each). $\Delta$ vs.\ the Gaussian,
+host-average default ($\pm$ 95\,\% CI half-width); host = $\delta$ bounds the mean over the host's VMs, per VM = each
+VM; $^\ast$ = both tests $p<0.01$.}
+\label{tab:risk}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Risk budget & Energy & SLA & $\Delta$SLA & $\Delta$Energy \\
+ & (kWh) & (\%) & (pp) & (\%) \\
+\midrule
+Gaussian, host (default) & 0.661 & 0.51 & -- & -- \\
+Conformal, host & 0.663 & 0.40 & $-0.12\pm0.14$ & $+0.2\pm0.2$ \\
+Gaussian, per VM & 0.665 & 0.36 & $-0.16\pm0.08^\ast$ & $+0.8\pm0.2$ \\
+Conformal, per VM & 0.670 & 0.30 & $-0.22\pm0.14^\ast$ & $+1.2\pm0.4$ \\
+Conf., per VM, $\delta{=}0.01$ & 0.693 & 0.22 & $-0.30\pm0.16^\ast$ & $+5.7\pm0.9$ \\
+\midrule
+EAH (reference) & 0.747 & 0.035 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_decomposition.pdf}
@@ -287,6 +327,11 @@ windows with deadline slack of a quarter of the task duration and an almost flat
 12.7\,\% (energy: 5.2\,\% and 2.4\,\%), because the 80 hosts in dirty zones keep emitting under any scheduler. Neither
 the sleep power nor the zone layout is stated in~\cite{santhiya2026}, yet each moves the headline carbon result
 by a factor of five or more.
+
+\emph{Clean-zone capacity:} shrinking CA-ON from 20 to 11, 6 and 3 hosts (others unchanged; 5 seeds) keeps CEEM-ML's
+carbon reduction against EAH at 90.4, 86.9 and 76.2\,\% and its lead over Greedy-min-CI at 17--30\,\%: at this load
+even 3 clean hosts absorb most VMs, and the overflow goes to the next-cleanest zone (US-NE-ISNE). Moves between zones
+are rare at full capacity (8 of 180 migrations per run) and rise to 135 of 245 with 3 clean hosts.
 
 \subsection{Optimality, overhead and robustness}
 On 21 instances with 20 hosts, the greedy $\Delta F$ placement matched an exact MILP (HiGHS) for 20 VMs and was
@@ -324,7 +369,8 @@ not reproduced.
 
 \subsection{Threats to validity}
 \emph{Simulation:} CloudSim abstracts contention and networking; inter-zone migration is priced like intra-zone
-migration and wake-up is instantaneous, both of which favour spatial shifting. \emph{Unspecified design:} weights,
+migration (rare at full capacity, but more than half of all moves when the clean zone is small) and wake-up is
+instantaneous, both of which favour spatial shifting. \emph{Unspecified design:} weights,
 thresholds, deadlines and baseline internals are our documented choices; other choices change magnitudes (the
 sensitivity studies bound several). \emph{Data:} one Google cell, one month, one-hour arrival windows of short batch
 tasks (long-running services are excluded by the 6\,h limit); the light load (mean VM utilisation 0.115) magnifies the
@@ -339,7 +385,8 @@ re-implementation of CEEM-ML on Google 2019 traces with co-temporal carbon data,
 energy-aware heuristic (12.9\,\%) is due to DVFS and its carbon saving (88.9\,\%) to placing load in the cleanest grid
 zone, which a forecast-driven greedy rule achieves to within 16.8\,\%. The learned LSTM and GBR forecasters contribute
 about 2\,\% energy and 3\,\% carbon over persistence, do not beat linear regression, and cause most of the scheduler's
-extra SLA violations through under-prediction. The carbon result changes by a factor of five or more with sleep-state
+extra SLA violations through under-prediction, which a host-average risk budget lets through; a per-VM cap removes a
+third of them, and conformal calibration of the errors adds nothing significant. The carbon result changes by a factor of five or more with sleep-state
 power and zone diversity. Evaluations of carbon-aware schedulers should therefore report persistence and
 perfect-forecast ablations, a greedy cleanest-zone baseline and their power assumptions. Future work: measured
 server sleep power and wake-up latency, inter-zone network and latency costs, longer co-temporal traces, and a

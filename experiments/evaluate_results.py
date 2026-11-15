@@ -31,7 +31,7 @@ BASELINES = [a for a in CFG["replication"]["experiment"]["algorithms"] if a != "
 METRICS = {"energy_kwh": ("Total energy", "kWh", "lower"), "carbon_kg": ("Carbon emissions", "kgCO2", "lower"),
            "sla_violation_pct": ("SLA violation rate", "%", "lower"),
            "avg_util_active": ("Average server utilisation", "fraction", "higher")}
-EXTRA = ["avg_active_hosts", "migrations", "migration_time_s", "wh_per_task", "gco2_per_task", "mean_response_s",
+EXTRA = ["avg_active_hosts", "migrations", "migrations_cross_zone", "migration_time_s", "wh_per_task", "gco2_per_task", "mean_response_s",
          "mean_slowdown", "mean_queue_delay_s", "mean_freq_ratio_active", "makespan_s", "wakeups", "runtime_s",
          "wl_forecast_mae", "ci_forecast_mae", "tasks_deferred", "mean_deferral_s", "decision_ms_mean", "decision_ms_max"]
 ALPHA = 0.01                                   # the paper's p < 0.01, applied after Holm correction

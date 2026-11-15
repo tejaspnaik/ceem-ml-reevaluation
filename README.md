@@ -42,6 +42,10 @@ The matrix has 400 runs (8 algorithms × 5 task counts × 10 seeds), all success
   alone it never defers.
 * **Exact optimiser check.** Greedy placement matches the MILP optimum at 20 VMs and is within 0.06 % at 40 VMs, but
   it is 20.6 % worse at 60 VMs (`results/main/tables/milp_check.md`).
+* **SLA fix (A-79, paper Table IV).** The DVFS rule caps throttle risk on the host average, so one heavy VM forecast too
+  low gets slowed. Capping each VM's risk cuts SLA violations from 0.51 % to 0.36 % (+0.8 % energy); Mondrian conformal
+  error calibration adds no significant gain (0.30 %). Run with `python paper/forecast_ablation.py`.
+* **Clean-zone capacity (A-80).** With CA-ON cut from 20 to 3 hosts, CEEM-ML still emits 76 % less carbon than EAH.
 * **Carbon forecasts.** The GBR beats persistence at every horizon from 1 to 12 h. From about 4 h ahead, "same hour
   yesterday" is as good or better.
 

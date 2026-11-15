@@ -76,6 +76,7 @@ public final class CeemDatacenter extends PowerDatacenter {
     private double makespan;
     private double migrationSeconds;
     private double migrationEnergyJ;
+    private int crossZoneMigrations;
     private boolean capped;
     private int deferred;
     private double deferredSeconds;
@@ -276,6 +277,9 @@ public final class CeemDatacenter extends PowerDatacenter {
         target.wake();
         target.addMigratingInVm(vm);
         incrementMigrationCount();
+        if (!((DvfsPowerHost) vm.getHost()).zone.equals(target.zone)) {
+            crossZoneMigrations++;
+        }
         double delay = vm.getRam() / ((double) target.getBw() / (2 * 8000));   // CloudSim: RAM over half the NIC
         migrationSeconds += delay;
         double demand = t.demandAt(t.window(now, interval)) * vm.getNumberOfPes() * vm.getMips();
@@ -455,6 +459,7 @@ public final class CeemDatacenter extends PowerDatacenter {
         s.put("mean_slowdown", finished == 0 ? Double.NaN : slowdown / finished);
         s.put("mean_queue_delay_s", started == 0 ? Double.NaN : queue / started);
         s.put("migrations", getMigrationCount());
+        s.put("migrations_cross_zone", crossZoneMigrations);
         s.put("migration_time_s", migrationSeconds);
         s.put("migration_energy_est_kwh", migrationEnergyJ / 3.6e6);
         s.put("wakeups", hosts.stream().mapToInt(h -> h.wakeups).sum());

@@ -50,13 +50,18 @@ def main():
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     failures, dfs = 0, []
-    for variant in ("persistence", "oracle"):
+    for variant in ("persistence", "oracle", "conformal", "pervm", "pervm_conformal", "pervm_conformal_d01"):
         # own run and scenario dirs per variant: collect() caches scenario statistics by file name
         rx.RUNS, rx.SCEN = OUT / variant / "runs", OUT / variant / "scenarios"
         rx.RUNS.mkdir(parents=True, exist_ok=True)
         rx._cache.clear()
-        rx._cache["forecasts"] = usage_forecasts(variant)
-        ov = {"carbon_file": carbon_forecasts(variant)}
+        if "conformal" in variant or variant == "pervm":   # LSTM/GBR forecasts kept; only the DVFS risk changes (A-79)
+            ov = {"ceem.risk_model": "conformal" if "conformal" in variant else "gaussian",
+                  "ceem.risk_per_vm": str(variant.startswith("pervm")).lower()}
+            ov |= {"sla_delta": 0.01} if variant.endswith("_d01") else {}    # delta also scales the SLA-weight feedback
+        else:
+            rx._cache["forecasts"] = usage_forecasts(variant)
+            ov = {"carbon_file": carbon_forecasts(variant)}
         runs = [rx.make_run(f"fc_{variant}", "google", n, seed, "CEEM_ML", rx.test_windows(rx.CFG)[seed], overrides=ov,
                             study="forecaster", value=variant)
                 for n in rx.E["task_counts"] for seed in rx.E["seeds"]]

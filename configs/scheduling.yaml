@@ -21,6 +21,7 @@ ceem_ml:                                  # A-33, A-34
   shift_min_gain: 0.05                    # defer only if the run's forecast intensity is >= 5 % lower than now
   dvfs_rule: objective                    # objective (A-36) | threshold (sensitivity: SLA-blind P-state rule)
                                           # forecast-error sigma for throttle risk = LSTM validation RMSE (models/lstm_meta.json)
+  risk_model: gaussian                    # gaussian (A-36) | conformal: empirical calibration residuals (A-79)
 
 lr:                                       # LR-MMT overload detection (A-75; Beloglazov & Buyya 2012 values)
   window: 10                              # utilisation history length (300 s windows)

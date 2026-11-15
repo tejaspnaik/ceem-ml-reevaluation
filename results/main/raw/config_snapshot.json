@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-11T16:21:31",
+  "timestamp": "2026-11-11T19:10:21",
   "python": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
   "platform": "Windows-11-10.0.26100-SP0",
   "java": "openjdk version \"17.0.20.1\" 2026-08-18",
@@ -199,6 +199,31 @@
               0.0,
               5.0,
               15.0
+            ]
+          },
+          "clean_capacity": {
+            "algorithms": [
+              "CEEM_ML",
+              "EAH",
+              "GREEDY_MIN_CI"
+            ],
+            "values": [
+              [
+                "CA-ON",
+                1.0
+              ],
+              [
+                "CA-ON",
+                0.5
+              ],
+              [
+                "CA-ON",
+                0.25
+              ],
+              [
+                "CA-ON",
+                0.1
+              ]
             ]
           },
           "temporal_shift": {
@@ -451,6 +476,31 @@
                   ],
                   [
                     "US-MIDA-PJM"
+                  ]
+                ]
+              },
+              "clean_capacity": {
+                "algorithms": [
+                  "CEEM_ML",
+                  "EAH",
+                  "GREEDY_MIN_CI"
+                ],
+                "values": [
+                  [
+                    "CA-ON",
+                    1.0
+                  ],
+                  [
+                    "CA-ON",
+                    0.5
+                  ],
+                  [
+                    "CA-ON",
+                    0.25
+                  ],
+                  [
+                    "CA-ON",
+                    0.1
                   ]
                 ]
               },
@@ -877,7 +927,8 @@
         "p_ref_w": 240.0,
         "temporal_shift": true,
         "shift_min_gain": 0.05,
-        "dvfs_rule": "objective"
+        "dvfs_rule": "objective",
+        "risk_model": "gaussian"
       },
       "lr": {
         "window": 10,

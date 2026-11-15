@@ -1,6 +1,11 @@
 package org.ceemml.sim.policy;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,6 +50,9 @@ public final class CeemMlPolicy extends BasePolicy {
     private final boolean thresholdDvfs;
     private final double sigmaU;
     private final double sigmaPrior;
+    private final double[][] residuals;     // conformal risk (A-79): {bin upper edges, prior residuals, residuals per
+                                            // forecast bin...}, each sorted; null = Gaussian risk
+    private final boolean perVmRisk;        // A-79: cap every VM's throttle risk at delta, not the host average
     private final boolean temporalShift;
     private final double shiftMinGain;
     private double alpha;
@@ -68,6 +76,9 @@ public final class CeemMlPolicy extends BasePolicy {
         thresholdDvfs = cfg.str("ceem.dvfs_rule", "objective").equals("threshold");
         sigmaU = cfg.dbl("ceem.sigma_u");
         sigmaPrior = cfg.dbl("ceem.sigma_prior");
+        residuals = cfg.str("ceem.risk_model", "gaussian").equals("conformal")
+                ? loadResiduals(Path.of(cfg.str("ceem.residual_file"))) : null;
+        perVmRisk = cfg.bool("ceem.risk_per_vm", false);
         temporalShift = cfg.bool("ceem.temporal_shift", false);
         shiftMinGain = cfg.dbl("ceem.shift_min_gain", 0.0);
         double s = a0 + b0 + g0;
@@ -287,16 +298,23 @@ public final class CeemMlPolicy extends BasePolicy {
         double demand = 0;
         double var = 0;
         double pVm = 0;
+        double pMax = 0;
         for (Vm vm : vms) {
             TaskSpec t = dc.taskOf(vm);
-            double sigma = t.window(now, interval) < 1 ? sigmaPrior : sigmaU;
+            boolean fresh = t.window(now, interval) < 1;
+            double sigma = fresh ? sigmaPrior : sigmaU;
             double u = forecastDemand(vm, now) / capacity(vm);
+            double slack = f * h.coreMips / vm.getMips() - u;
             demand += u * capacity(vm);
             var += sigma * sigma * capacity(vm) * capacity(vm);
-            pVm += 1 - phi((f * h.coreMips / vm.getMips() - u) / sigma);
+            double p = residuals == null ? 1 - phi(slack / sigma) : exceedance(calibration(fresh, u), slack);
+            pVm += p;
+            pMax = Math.max(pMax, p);
         }
+        // shortcut: the host-saturation term stays Gaussian (never binding at the main setup's load); make it
+        // conformal too (residual sums) if hosts run near capacity.
         double pHost = 1 - phi((f * h.nominalMips() - demand) / Math.sqrt(var));
-        return Math.min(1, pHost + pVm / vms.size());
+        return Math.min(1, pHost + (perVmRisk ? pMax : pVm / vms.size()));
     }
 
     private double demandOf(List<Vm> vms, double now) {
@@ -305,6 +323,54 @@ public final class CeemMlPolicy extends BasePolicy {
             d += forecastDemand(vm, now);
         }
         return d;
+    }
+
+    /** Split-conformal P(residual &gt; x): share of the calibration quantiles above x. */
+    public static double exceedance(double[] sortedResiduals, double x) {
+        int i = Arrays.binarySearch(sortedResiduals, x);
+        if (i < 0) {
+            i = -i - 1;
+        } else {
+            while (i < sortedResiduals.length && sortedResiduals[i] <= x) {
+                i++;
+            }
+        }
+        return (sortedResiduals.length - i) / (double) sortedResiduals.length;
+    }
+
+    /** Calibration residuals for a VM: the prior's if it has no history, else those of its forecast's bin (Mondrian). */
+    private double[] calibration(boolean fresh, double forecast) {
+        if (fresh) {
+            return residuals[1];
+        }
+        int b = 0;
+        while (b < residuals[0].length - 1 && forecast >= residuals[0][b]) {
+            b++;
+        }
+        return residuals[2 + b];
+    }
+
+    /** residual_quantiles.csv (q, prior, one column per forecast bin named by its upper edge) -> see `residuals`. */
+    static double[][] loadResiduals(Path file) {
+        try {
+            List<String> lines = Files.readAllLines(file);
+            String[] head = lines.get(0).split(",");
+            double[][] r = new double[head.length][];
+            r[0] = new double[head.length - 2];
+            for (int j = 2; j < head.length; j++) {
+                r[0][j - 2] = head[j].equals("inf") ? Double.POSITIVE_INFINITY : Double.parseDouble(head[j]);
+            }
+            for (int j = 1; j < head.length; j++) {
+                r[j] = new double[lines.size() - 1];
+                for (int k = 1; k < lines.size(); k++) {
+                    r[j][k - 1] = Double.parseDouble(lines.get(k).split(",")[j]);
+                }
+                Arrays.sort(r[j]);
+            }
+            return r;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static double phi(double z) {

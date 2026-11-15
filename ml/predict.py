@@ -37,6 +37,26 @@ def usage_forecasts(lstm, seq, usage, prior, floor):
     return usage[["task_id", "r", "u", "u_hat"]]
 
 
+def residual_quantiles(usage, train_ids, proc, levels=2001, edges=(0.1, 0.25, 0.5, 0.65, 0.8, np.inf)):
+    """Mondrian split-conformal calibration set (A-79): quantiles of u - u_hat over training-period tasks, minus the
+    rows the LSTM was fitted on. Column `prior` = windows r = 0 (forecast = prior); a numeric column e = windows r >= 1
+    whose LSTM forecast lies in [previous edge, e), since the error spread grows with the forecast."""
+    fitted = pd.read_csv(proc / "ml_workload_samples.csv").query("split == 'train'")[["task_id", "r"]]
+    cal = usage[usage.task_id.isin(train_ids)].merge(fitted.assign(fit=1), on=["task_id", "r"], how="left")
+    cal = cal[cal.fit.isna()]                    # fitted rows outside train_ids are not in the pool to begin with
+    e = cal.u - cal.u_hat
+    q = np.linspace(0, 1, levels)
+    out = {"q": q, "prior": np.quantile(e[cal.r == 0], q)}
+    lo = -np.inf
+    for hi in edges:
+        b = (cal.r > 0) & (cal.u_hat >= lo) & (cal.u_hat < hi)
+        if b.sum() < 100:                        # sparse bin (e.g. smoke-test LSTM): pooled residuals of all forecasts
+            b = cal.r > 0
+        out[str(hi)] = np.quantile(e[b], q)
+        lo = hi
+    return pd.DataFrame(out).round(6)
+
+
 def main():
     cfg = load_config()
     proc, out, models = path(cfg, "processed"), path(cfg, "predictions"), path(cfg, "models")
@@ -50,6 +70,7 @@ def main():
     prior, prior_std = float(train_u.mean()), float(train_u.std())
     usage = usage_forecasts(lstm, seq, usage, prior, cfg["workload"]["util_floor"])
     usage.round(6).to_csv(out / "usage_forecasts.csv", index=False)
+    residual_quantiles(usage, train_ids, proc).to_csv(out / "residual_quantiles.csv", index=False)
 
     g = joblib.load(models / "gbr.joblib")
     cf = features(pd.read_csv(proc / "carbon_hourly.csv"), cfg["predictors"]["gbr"])

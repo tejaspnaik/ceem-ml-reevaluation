@@ -111,6 +111,8 @@ def base_properties():
         "lr.window": s["lr"]["window"], "lr.safety": s["lr"]["safety"],
         "ceem.sigma_u": float(np.sqrt(json.loads((path(CFG, "models") / "lstm_meta.json").read_text())["best_val_mse"])),
         "ceem.sigma_prior": json.loads((path(CFG, "predictions") / "prior.json").read_text())["u_prior_std"],
+        "ceem.risk_model": s["ceem_ml"]["risk_model"],
+        "ceem.residual_file": (path(CFG, "predictions") / "residual_quantiles.csv").as_posix(),
         "rls.lr": s["rls"]["learning_rate"], "rls.discount": s["rls"]["discount"], "rls.epsilon": s["rls"]["epsilon_eval"],
         "rls.epsilon_start": s["rls"]["epsilon_start"], "rls.epsilon_end": s["rls"]["epsilon_end"],
         "rls.w_energy": s["rls"]["reward_weights"][0], "rls.w_carbon": s["rls"]["reward_weights"][1],
@@ -174,6 +176,8 @@ def plan_sensitivity():
                 ov = {"deadline_factor": value}
             elif study == "sleep_power":
                 ov = {"p_sleep": value}
+            elif study == "clean_capacity":                            # [zone, share of its hosts kept] (A-80)
+                ov = {f"host.{t}.per_zone.{value[0]}": round(c // len(CFG["hosts"]["zones"]) * value[1]) for t, c in totals.items()}
             elif study in ("temporal_shift", "shift_time_of_day"):     # [rho, shift, zones(, carbon offset h)]
                 ov = {"deadline_factor": value[0], "ceem.temporal_shift": str(value[1]).lower()}
                 ov |= zones_override([value[2]], totals) if value[2] != "all" else {}

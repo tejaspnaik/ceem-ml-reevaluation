@@ -83,6 +83,26 @@ class SimulatorTest {
     }
 
     @Test
+    void conformalRiskIsTheShareOfCalibrationResidualsAboveTheSlack() {
+        double[] r = {0.1, 0.2, 0.2, 0.3};
+        assertEquals(1.0, org.ceemml.sim.policy.CeemMlPolicy.exceedance(r, 0.0), 1e-12);
+        assertEquals(0.75, org.ceemml.sim.policy.CeemMlPolicy.exceedance(r, 0.15), 1e-12);
+        assertEquals(0.25, org.ceemml.sim.policy.CeemMlPolicy.exceedance(r, 0.2), 1e-12);   // ties count as not above
+        assertEquals(0.0, org.ceemml.sim.policy.CeemMlPolicy.exceedance(r, 0.3), 1e-12);
+    }
+
+    @Test
+    void residualFileHasOneSortedColumnPerForecastBin() throws Exception {
+        java.nio.file.Path f = java.nio.file.Files.createTempFile("res", ".csv");
+        java.nio.file.Files.writeString(f, "q,prior,0.5,inf\n0,0.3,-0.1,0.2\n1,0.1,0.4,-0.5\n");
+        double[][] r = org.ceemml.sim.policy.CeemMlPolicyAccess.loadResiduals(f);
+        assertEquals(0.5, r[0][0], 0);
+        assertEquals(Double.POSITIVE_INFINITY, r[0][1], 0);
+        assertEquals(0.1, r[1][0], 0);                                   // prior, sorted
+        assertEquals(-0.5, r[3][0], 0);                                  // forecasts >= 0.5, sorted
+    }
+
+    @Test
     void lrMmtExtrapolatesTheHostTrend() {
         double[] rising = new double[10];
         for (int k = 0; k < 10; k++) {

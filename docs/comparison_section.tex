@@ -1,0 +1,61 @@
+\section{Original paper vs.\ this project}
+The left column is what the original paper states; ``not stated'' means the paper gives no value. Rows marked
+\textbf{+} are things this project adds that the original does not have at all.
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.3cm}X@{}}
+\toprule
+Aspect & Original paper (Santhiya \emph{et al.}) & This project \\
+\midrule
+\endhead
+Goal & Propose CEEM-ML and show it beats heuristics & Test CEEM-ML: which parts produce the savings, and how robust are they \\
+Simulator & CloudSim 5.0 & Same version (tag 5.0, pinned commit), extended with a $V^2f$ DVFS power model, sleep
+  states and exact energy and carbon accounting between events \\
+Servers & 100 hosts, 8--16 cores, 32--64\,GB, DVFS & Same: 100 hosts of three SPECpower-measured server types, 20 per
+  region \\
+Workload & ``Google Cluster Trace'' (version not stated) + Poisson synthetic; 100--1000 tasks & Google 2019 cell a,
+  69,337 real tasks with per-task CPU usage; same 100--1000 task counts \\
+Carbon data & ``ElectricityMap''; period and regions not stated & Hourly Electricity Maps data for the \emph{same
+  hours} as the workload (May 2019), five regions in the cell's time zone \\
+Carbon accounting & Energy $\times$ \emph{predicted} intensity (Eq.~4) & Energy $\times$ \emph{observed} intensity;
+  a forecast cannot measure what was emitted \\
+Forecasters & LSTM + GBR; settings not stated; 10,000 samples, 80/20, 5-fold CV & Same design with every setting
+  stated; chronological split and time-series CV, so no future data leaks in \\
+\textbf{+} Forecast baselines & None & Persistence, linear regression, seasonal naive; GBR also for 1--24\,h ahead \\
+Baselines & EAH, SVC, RLS (internals not stated) & Same three, fully specified, \textbf{+} LR-MMT (classic CloudSim
+  policy), greedy cleanest-region rule, no-power-saving NPA, DVFS-only \\
+Open design choices & Weight rule, thresholds, deadlines, sleep power not stated & Each choice written down and
+  justified (80 register entries) \\
+Repetitions & Not stated & 10 seeds $\times$ 5 loads, paired; 1,095 runs; bit-reproducible \\
+Statistics & ``$t$-test, $p<0.01$'' & Paired $t$ + Wilcoxon, Holm correction over 28 tests, 95\,\% confidence intervals \\
+\textbf{+} Ablations & None & Learned vs.\ persistence vs.\ perfect forecasts; DVFS off; carbon weight off; single
+  region \\
+\textbf{+} Sensitivity & None & Sleep power, region layout, thresholds, deadline slack, arrival rate, weights,
+  clean-region capacity, time of day \\
+\textbf{+} Optimality check & None & Exact MILP optimiser vs.\ the greedy placement \\
+\textbf{+} Temporal shifting & Not included & Delay-tolerant tasks may wait for a cleaner hour \\
+SLA result & 17.2\,\% fewer violations & Measured \emph{more} violations; cause diagnosed; per-VM risk cap
+  removes a third of them \\
+Figures & Several do not match the described experiments (e.g.\ Fig.~8 compares Round Robin, PSO and ACO, not the
+  stated baselines; Fig.~12 shows a biology chart) & Every figure generated from the project's own run data \\
+References & 19, on smart buildings; none on cloud scheduling & Cloud scheduling, carbon-aware computing and
+  forecasting literature \\
+Code and data & Not released & Code, configurations, per-run results and tests, ready to publish \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{In short, what this project adds.}
+\begin{enumerate}
+  \item \textbf{Real, matched data:} the real 2019 Google trace with carbon data for the same hours and regions in the
+        same time zone, instead of unstated sources.
+  \item \textbf{A fair yardstick:} four extra baselines, most importantly the greedy cleanest-region rule that shows
+        how much of the carbon saving needs no machine learning.
+  \item \textbf{A test of the ML itself:} forecast baselines plus persistence and perfect-forecast ablations.
+  \item \textbf{A test of the assumptions:} sensitivity studies on everything the original leaves unstated.
+  \item \textbf{Rigour:} paired seeds, two tests with multiplicity correction, confidence intervals, an exact-optimiser
+        check, and runs that reproduce bit for bit.
+  \item \textbf{A diagnosis and a fix:} why CEEM-ML misses more deadlines, and a one-line change that cuts the
+        excess by a third.
+\end{enumerate}
+
