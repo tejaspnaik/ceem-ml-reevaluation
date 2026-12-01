@@ -115,7 +115,7 @@ def test_lstm_training_is_reproducible():
 
 
 def test_usage_forecasts_use_only_past_values():
-    ff, mf = need("data/predictions/usage_forecasts.csv", "models/lstm.pt")
+    ff, _ = need("data/predictions/usage_forecasts.csv", "models/lstm.pt")
     from common import ROOT
     from evaluate_predictors import load_lstm
     from train_lstm import predict

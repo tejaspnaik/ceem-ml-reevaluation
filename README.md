@@ -43,8 +43,9 @@ The matrix has 400 runs (8 algorithms × 5 task counts × 10 seeds), all success
 * **Exact optimiser check.** Greedy placement matches the MILP optimum at 20 VMs and is within 0.06 % at 40 VMs, but
   it is 20.6 % worse at 60 VMs (`results/main/tables/milp_check.md`).
 * **SLA fix (A-79, paper Table IV).** The DVFS rule caps throttle risk on the host average, so one heavy VM forecast too
-  low gets slowed. Capping each VM's risk cuts SLA violations from 0.51 % to 0.36 % (+0.8 % energy); Mondrian conformal
-  error calibration adds no significant gain (0.30 %). Run with `python paper/forecast_ablation.py`.
+  low gets slowed. Capping each VM's risk lowers SLA violations from 0.51 % to 0.36 % (+0.8 % energy); Mondrian conformal
+  error calibration adds no significant gain (0.30 %). With the 10 test windows as units (`paper/window_stats.py`),
+  none of these SLA changes is significant. Run with `python paper/forecast_ablation.py`.
 * **Clean-zone capacity (A-80).** With CA-ON cut from 20 to 3 hosts, CEEM-ML still emits 76 % less carbon than EAH.
 * **Carbon forecasts.** The GBR beats persistence at every horizon from 1 to 12 h. From about 4 h ahead, "same hour
   yesterday" is as good or better.
@@ -114,7 +115,9 @@ format; it reads `EM_API_KEY` from the environment or the git-ignored `.env` and
 | Statistics and figures (Phases 9–10) | `.\scripts\evaluate_results.ps1` | `results/tables/`, `results/figures/` |
 | Google 2019 study (optional, report §20) | `python ml\google2019.py`, `python experiments\run_experiments.py --plan google2019`, `python ml\google2019.py --steps compare` | `results/tables/google2019_*.{csv,md}` |
 | Same pipeline on 2019 per-task data (optional) | export with `scripts\bigquery\README.md`, then `.\scripts\run_google2019.ps1` | `data/2019/`, `models/2019/`, `results/2019/`, comparison in `results/tables/google2019_comparison.md` |
-| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 21 Python + 11 Java tests |
+| Main setup statistics | `python paper/window_stats.py`, `python paper/forecast_ablation.py` (after `run_main.ps1`) | `results/main/tables/window_stats.md`, `results/main/forecast_ablation/` |
+| Follow-ups: Greedy+DVFS, zones whose cleanest zone changes (profile `swing`), inter-zone costs, 20 test windows (profile `main20`, needs the extra BigQuery export) | `python paper/followup.py --study all` (or `greedy_dvfs`, `swing`, `netcost`, `windows20`, `report`) | `results/main/followup/`, `results/swing/followup/`, `results/main/tables/followup.md` (A-81…A-84) |
+| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 27 Python + 20 Java tests |
 | Everything | `.\experiments\run_all.ps1` | all of the above (~25 min) |
 
 A single simulation: `java -jar simulator\target\ceem-sim.jar results\raw\runs\<run_id>\run.properties`;

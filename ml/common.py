@@ -40,8 +40,12 @@ def split_hour(cfg):
 
 
 def test_windows(cfg):
-    """Arrival-window start hours used for evaluation; seed k -> window k (A-42)."""
+    """Arrival-window start hours used for evaluation; seed k -> window k (A-42); an explicit `test_window_hours`
+    list (profile main20, A-83) overrides start + step * k."""
     e = cfg["replication"]["experiment"]
+    if "test_window_hours" in e:
+        assert len(e["test_window_hours"]) >= len(e["seeds"]), "one test window per seed"
+        return e["test_window_hours"][:len(e["seeds"])]
     return [e["test_window_start"] + e["test_window_step"] * k for k in range(len(e["seeds"]))]
 
 

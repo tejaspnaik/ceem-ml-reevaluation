@@ -77,7 +77,7 @@ def step_forecast():
     old.insert(0, "target", "VM CPU utilisation, next 300 s")
     old.insert(0, "data", "Google 2011 (per task)")
     out = pd.concat([old, new], ignore_index=True)
-    for d, g in out.groupby("data"):
+    for _, g in out.groupby("data"):
         out.loc[g.index, "rmse_reduction_vs_linear_pct"] = 100 * (1 - g.rmse / g.set_index("model").rmse["Linear regression"])
     out["lstm_epochs"] = np.where((out.data == new.data[0]) & (out.model == "LSTM"), len(hist), np.nan)
     out.round(4).to_csv(path(CFG, "results") / "tables" / "google2019_predictors.csv", index=False)

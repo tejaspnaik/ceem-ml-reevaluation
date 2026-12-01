@@ -126,6 +126,41 @@ class SimulatorTest {
     }
 
     @Test
+    void interZoneCostsChargeRemoteStartsAndResidencyKeepsTasksHome() throws Exception {
+        List<String> rows = List.of("t0,0,600,2,2048,0.5;0.5,0.25;0.5");
+        String carbon = carbonFile(500, 1);                    // hour 0: PL and SE both 500; forecasts: SE cleaner
+        Simulation.Result free = SelfTest.simulate("GREEDY_MIN_CI", rows, Map.of("carbon_file", carbon));
+        Map<String, String> net = Map.of("carbon_file", carbon, "net.home_zone", "PL", "net.data_gb", "1",
+                "net.kwh_per_gb", "0.02", "net.wan_mbps", "100");
+        Simulation.Result r = SelfTest.simulate("GREEDY_MIN_CI", rows, net);
+        TaskSpec t = r.dc().tasks().get(0);
+        assertEquals("SE", t.zone);
+        assertEquals(1, r.dc().summary().get("remote_starts"));
+        assertEquals(0.02, (double) r.dc().summary().get("net_energy_kwh"), 1e-12);
+        assertEquals(0.02 * 500 / 1000, (double) r.dc().summary().get("net_carbon_kg"), 1e-12);
+        assertEquals(free.dc().tasks().get(0).finish + 80, t.finish, 1e-6);     // 1 GB at 100 Mbit/s
+        assertEquals((double) free.dc().summary().get("energy_kwh") + 0.02, (double) r.dc().summary().get("energy_kwh"), 1e-12);
+        Map<String, String> resident = new java.util.HashMap<>(net);
+        resident.putAll(Map.of("net.foreign_zones", "SE", "net.resident_share", "1"));
+        Simulation.Result home = SelfTest.simulate("GREEDY_MIN_CI", rows, resident);
+        assertEquals("PL", home.dc().tasks().get(0).zone);
+        assertEquals(0, home.dc().summary().get("remote_starts"));
+    }
+
+    @Test
+    void greedyDvfsKeepsTheGreedyPlacementAndOnlyAddsTheGovernor() throws Exception {
+        List<String> rows = List.of("t0,0,600,2,2048,0.25;0.25,0.25;0.25");
+        Simulation.Result plain = SelfTest.simulate("GREEDY_MIN_CI", rows, TWO_LEVEL);
+        Simulation.Result dvfs = SelfTest.simulate("GREEDY_DVFS", rows, TWO_LEVEL);
+        assertEquals("SE", plain.dc().tasks().get(0).zone);
+        assertEquals("SE", dvfs.dc().tasks().get(0).zone);
+        assertEquals(1.0, (double) plain.dc().summary().get("mean_freq_ratio_active"), 1e-9);
+        assertEquals(0.5, (double) dvfs.dc().summary().get("mean_freq_ratio_active"), 1e-9);
+        assertTrue((double) dvfs.dc().summary().get("energy_kwh") < (double) plain.dc().summary().get("energy_kwh"));
+        assertEquals(0, dvfs.dc().summary().get("sla_violations"));
+    }
+
+    @Test
     void selfTestEnergyAndCarbonUnits() throws Exception {
         assertTrue(SelfTest.run().startsWith("selftest OK"));
     }

@@ -92,7 +92,7 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
       results: results/2019_carbon2019
     experiment:
       sources: [google]
-  main:                                   # MAIN SETUP: 2019 cell a tasks + co-temporal May 2019 carbon, Eastern-time zones (A-73..A-77)
+  main: &main                             # MAIN SETUP: 2019 cell a tasks + co-temporal May 2019 carbon, Eastern-time zones (A-73..A-77)
     trace: 2019
     carbon_origin_utc: "2019-05-02T03:00:00+00:00"
     paths:
@@ -106,7 +106,7 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
       results: results/main
     experiment:
       sources: [google]
-      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI]   # + 4 baselines (A-75)
+      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI, GREEDY_DVFS]   # + 4 baselines (A-75), + greedy+DVFS (A-81)
     sensitivity:
       studies:
         carbon_variation:
@@ -138,3 +138,42 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
     scheduling:
       ceem_ml:
         temporal_shift: true              # A-74
+  main20:                                 # main setup with 20 test windows (A-83): main's 10 + 10 between them (564 + 12k),
+    <<: *main                             # exported separately (scripts/bigquery/README.md, "Extra test windows");
+    paths:                                # seed k < 10 = main's window k, so main's runs are seeds 0-9 (paper/followup.py)
+      raw_task_events: data/raw/google2019_w20/tasks_2019.csv
+      raw_task_usage: data/raw/google2019_w20
+      raw_carbon: data/raw/carbon2019_et
+      interim: data/main20/interim
+      processed: data/main20/processed
+      predictions: data/main20/predictions
+      models: models/main20
+      results: results/main20
+    experiment:
+      sources: [google]
+      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI, GREEDY_DVFS]
+      seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+      test_window_hours: [558, 570, 582, 594, 606, 618, 630, 642, 654, 666, 564, 576, 588, 600, 612, 624, 636, 648, 660, 672]
+  swing:                                  # main setup with 5 western/central US zones whose cleanest zone changes (A-82):
+    trace: 2019                           # CAISO cleanest in 49 and PACW in 31 of the 80 test-run hours (main: CA-ON in all).
+    carbon_origin_utc: "2019-05-02T03:00:00+00:00"   # Workload, LSTM and usage forecasts are main's (paper/followup.py)
+    paths:
+      raw_carbon: data/raw/carbon2019_swing   # ml/fetch_carbon.py --zones US-CAL-CISO US-NW-PACW US-TEX-ERCO US-CENT-SWPP US-SW-AZPS
+      interim: data/swing/interim
+      processed: data/swing/processed
+      predictions: data/swing/predictions
+      models: models/swing
+      results: results/swing
+    experiment:
+      sources: [google]
+    hosts:
+      zones: [US-CAL-CISO, US-NW-PACW, US-TEX-ERCO, US-CENT-SWPP, US-SW-AZPS]
+    workload:
+      carbon:
+        zones: [US-CAL-CISO, US-NW-PACW, US-TEX-ERCO, US-CENT-SWPP, US-SW-AZPS]
+    predictors:
+      gbr:
+        horizons: 24
+    scheduling:
+      ceem_ml:
+        temporal_shift: true

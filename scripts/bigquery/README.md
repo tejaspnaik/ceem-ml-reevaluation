@@ -52,6 +52,25 @@ before each large query (console, top right: "This query will process … when r
 If the sandbox refuses `CREATE OR REPLACE TABLE`, run the `SELECT` part of that statement alone and use
 *Save results → BigQuery table* with the same table name.
 
+## Extra test windows (20-window study, A-83)
+
+Ten more test windows halfway between the existing ones (axis hours 564, 576, …, 672) so that the deadline-miss and
+per-VM results rest on 20 windows instead of 10. Only the new windows are exported; the existing files stay as they are,
+and since tasks are sampled per window (`FARM_FINGERPRINT` here, `default_rng([42, window])` in the loader) the old
+10 windows come out unchanged (checked by `paper/followup.py --study windows20`). Same costs as the first export:
+step 1 and step 5 are the large scans, so run them in a month with enough of the 1 TB left.
+
+1. `1_window_instances.sql` with its last line replaced by
+   `IN UNNEST(GENERATE_ARRAY(564, 672, 12));` — run.
+2. `2_tasks.sql` — run unchanged; `min_pool_per_window` should be ≥ 1,650 (the funnel row need not be saved).
+3. Step 4's task export, saved as **`tasks_2019_extra.csv`**.
+4. `3_usage.sql` — run unchanged, *Save results → BigQuery table* `ceem.usage_2019` (replaces the old table; the
+   downloaded files are the record).
+5. `4_usage_parts.sql` with `MOD(collection_id, 2) = 0` and then `= 1` (about 60,000 rows each), saved as
+   **`usage_2019_part8.csv`** and **`usage_2019_part9.csv`**.
+6. Put the three files in `data/raw/google2019_extra/` and run `python paper/followup.py --study windows20`, then
+   `python paper/followup.py --study report`.
+
 ## Choices made in the SQL (to be registered with the loader)
 
 * Time: trace µs = 600 s before 2019-05-01 07:00 UTC (Google's documented convention); axis hour h starts at

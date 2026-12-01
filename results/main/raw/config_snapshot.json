@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-11T19:10:21",
+  "timestamp": "2026-11-30T21:30:18",
   "python": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
   "platform": "Windows-11-10.0.26100-SP0",
   "java": "openjdk version \"17.0.20.1\" 2026-08-18",
@@ -33,7 +33,8 @@
           "NPA",
           "DVFS_ONLY",
           "LR_MMT",
-          "GREEDY_MIN_CI"
+          "GREEDY_MIN_CI",
+          "GREEDY_DVFS"
         ],
         "sources": [
           "google"
@@ -460,7 +461,8 @@
               "NPA",
               "DVFS_ONLY",
               "LR_MMT",
-              "GREEDY_MIN_CI"
+              "GREEDY_MIN_CI",
+              "GREEDY_DVFS"
             ]
           },
           "sensitivity": {
@@ -693,6 +695,370 @@
                 "US-CAR-DUK",
                 "US-MIDA-PJM",
                 "US-SE-SOCO"
+              ]
+            }
+          },
+          "predictors": {
+            "gbr": {
+              "horizons": 24
+            }
+          },
+          "scheduling": {
+            "ceem_ml": {
+              "temporal_shift": true
+            }
+          }
+        },
+        "main20": {
+          "trace": 2019,
+          "carbon_origin_utc": "2019-05-02T03:00:00+00:00",
+          "paths": {
+            "raw_task_events": "data/raw/google2019_w20/tasks_2019.csv",
+            "raw_task_usage": "data/raw/google2019_w20",
+            "raw_carbon": "data/raw/carbon2019_et",
+            "interim": "data/main20/interim",
+            "processed": "data/main20/processed",
+            "predictions": "data/main20/predictions",
+            "models": "models/main20",
+            "results": "results/main20"
+          },
+          "experiment": {
+            "sources": [
+              "google"
+            ],
+            "algorithms": [
+              "CEEM_ML",
+              "EAH",
+              "SVC",
+              "RLS",
+              "NPA",
+              "DVFS_ONLY",
+              "LR_MMT",
+              "GREEDY_MIN_CI",
+              "GREEDY_DVFS"
+            ],
+            "seeds": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19
+            ],
+            "test_window_hours": [
+              558,
+              570,
+              582,
+              594,
+              606,
+              618,
+              630,
+              642,
+              654,
+              666,
+              564,
+              576,
+              588,
+              600,
+              612,
+              624,
+              636,
+              648,
+              660,
+              672
+            ]
+          },
+          "sensitivity": {
+            "studies": {
+              "carbon_variation": {
+                "values": [
+                  [
+                    "CA-ON",
+                    "US-NE-ISNE",
+                    "US-CAR-DUK",
+                    "US-MIDA-PJM",
+                    "US-SE-SOCO"
+                  ],
+                  [
+                    "US-MIDA-PJM"
+                  ]
+                ]
+              },
+              "clean_capacity": {
+                "algorithms": [
+                  "CEEM_ML",
+                  "EAH",
+                  "GREEDY_MIN_CI"
+                ],
+                "values": [
+                  [
+                    "CA-ON",
+                    1.0
+                  ],
+                  [
+                    "CA-ON",
+                    0.5
+                  ],
+                  [
+                    "CA-ON",
+                    0.25
+                  ],
+                  [
+                    "CA-ON",
+                    0.1
+                  ]
+                ]
+              },
+              "temporal_shift": {
+                "algorithms": [
+                  "CEEM_ML"
+                ],
+                "values": [
+                  [
+                    1.25,
+                    false,
+                    "all"
+                  ],
+                  [
+                    1.25,
+                    true,
+                    "all"
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "all"
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "all"
+                  ],
+                  [
+                    4.0,
+                    false,
+                    "all"
+                  ],
+                  [
+                    4.0,
+                    true,
+                    "all"
+                  ],
+                  [
+                    1.25,
+                    false,
+                    "US-MIDA-PJM"
+                  ],
+                  [
+                    1.25,
+                    true,
+                    "US-MIDA-PJM"
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "US-MIDA-PJM"
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "US-MIDA-PJM"
+                  ],
+                  [
+                    4.0,
+                    false,
+                    "US-MIDA-PJM"
+                  ],
+                  [
+                    4.0,
+                    true,
+                    "US-MIDA-PJM"
+                  ]
+                ]
+              },
+              "shift_time_of_day": {
+                "algorithms": [
+                  "CEEM_ML"
+                ],
+                "values": [
+                  [
+                    2.0,
+                    false,
+                    "all",
+                    0
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "all",
+                    0
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "all",
+                    3
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "all",
+                    3
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "all",
+                    6
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "all",
+                    6
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "all",
+                    9
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "all",
+                    9
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "US-MIDA-PJM",
+                    0
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "US-MIDA-PJM",
+                    0
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "US-MIDA-PJM",
+                    3
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "US-MIDA-PJM",
+                    3
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "US-MIDA-PJM",
+                    6
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "US-MIDA-PJM",
+                    6
+                  ],
+                  [
+                    2.0,
+                    false,
+                    "US-MIDA-PJM",
+                    9
+                  ],
+                  [
+                    2.0,
+                    true,
+                    "US-MIDA-PJM",
+                    9
+                  ]
+                ]
+              }
+            }
+          },
+          "hosts": {
+            "zones": [
+              "CA-ON",
+              "US-NE-ISNE",
+              "US-CAR-DUK",
+              "US-MIDA-PJM",
+              "US-SE-SOCO"
+            ]
+          },
+          "workload": {
+            "carbon": {
+              "zones": [
+                "CA-ON",
+                "US-NE-ISNE",
+                "US-CAR-DUK",
+                "US-MIDA-PJM",
+                "US-SE-SOCO"
+              ]
+            }
+          },
+          "predictors": {
+            "gbr": {
+              "horizons": 24
+            }
+          },
+          "scheduling": {
+            "ceem_ml": {
+              "temporal_shift": true
+            }
+          }
+        },
+        "swing": {
+          "trace": 2019,
+          "carbon_origin_utc": "2019-05-02T03:00:00+00:00",
+          "paths": {
+            "raw_carbon": "data/raw/carbon2019_swing",
+            "interim": "data/swing/interim",
+            "processed": "data/swing/processed",
+            "predictions": "data/swing/predictions",
+            "models": "models/swing",
+            "results": "results/swing"
+          },
+          "experiment": {
+            "sources": [
+              "google"
+            ]
+          },
+          "hosts": {
+            "zones": [
+              "US-CAL-CISO",
+              "US-NW-PACW",
+              "US-TEX-ERCO",
+              "US-CENT-SWPP",
+              "US-SW-AZPS"
+            ]
+          },
+          "workload": {
+            "carbon": {
+              "zones": [
+                "US-CAL-CISO",
+                "US-NW-PACW",
+                "US-TEX-ERCO",
+                "US-CENT-SWPP",
+                "US-SW-AZPS"
               ]
             }
           },

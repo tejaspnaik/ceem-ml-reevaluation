@@ -28,9 +28,9 @@ from common import ROOT, history_window, load_config, path, split_hour, test_win
 
 SCHEDULE, FINISH, BAD = 1, 4, (2, 3, 5, 6)   # task_events types; EVICT, FAIL, KILL, LOST end a run abnormally
 KEY = 1_000_000                               # task key = job * KEY + task index
-WIN_US = 300_000_000                          # 300 s trace window, microseconds
 AFTER_TRACE = 2**63                           # the 2011 trace stamps post-trace events with 2^64 - 1
 CFG = load_config()
+WIN_US = int(CFG["replication"]["time"]["window_s"] * 1e6)   # trace window (300 s) in microseconds
 SEQ = CFG["predictors"]["lstm"]["seq_len"]
 SEED = CFG["replication"]["seed"]
 G = CFG["workload"]["google"]
@@ -188,10 +188,12 @@ def read_usage_2011(pool):
 
 
 def read_usage_2019(pool):
-    """BigQuery export in parts (scripts/bigquery step 6); refuses an incomplete or duplicated download."""
+    """BigQuery export in parts (scripts/bigquery step 6); refuses an incomplete or duplicated download. Parts of
+    several exports (profile main20: the original + the extra-window export) are checked per export (= total_rows)."""
     files = sorted(path(CFG, "raw_task_usage").glob("usage_2019_part*.csv"))
     df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True) if files else pd.DataFrame({"total_rows": []})
-    assert len(df) and (df.total_rows == len(df)).all(), (
+    per_export = df.groupby("total_rows").size()
+    assert len(df) and (per_export.index == per_export.to_numpy()).all(), (
         f"usage export incomplete: {len(df):,} rows in {len(files)} part files, expected {df.total_rows.max()} "
         "(scripts/bigquery/README.md, step 6)")
     k = df.collection_id.to_numpy() * KEY + df.instance_index.to_numpy()

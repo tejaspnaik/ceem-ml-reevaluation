@@ -31,6 +31,8 @@ public final class TaskSpec {
     public int startWin = -1;
     public int migrations;
     public String zone = "";
+    public boolean resident;        // may not leave the home country (A-84)
+    public double netDelay;         // input-data transfer time when started outside the home zone (A-84)
 
     public TaskSpec(int index, String id, double arrival, double duration, int vcpus, int ramMb, double[] u,
                     double[] uHat, double deadlineFactor) {

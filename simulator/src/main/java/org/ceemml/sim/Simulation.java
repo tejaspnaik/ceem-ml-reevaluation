@@ -51,7 +51,8 @@ public final class Simulation {
             case "NPA" -> new SvcPolicy(hosts, cfg, log);
             case "DVFS_ONLY" -> new DvfsOnlyPolicy(hosts, cfg, log);
             case "LR_MMT" -> new LrMmtPolicy(hosts, cfg, log);
-            case "GREEDY_MIN_CI" -> new GreedyMinCiPolicy(hosts, cfg, log);
+            case "GREEDY_MIN_CI" -> new GreedyMinCiPolicy(hosts, cfg, log, false);
+            case "GREEDY_DVFS" -> new GreedyMinCiPolicy(hosts, cfg, log, true);
             default -> throw new IllegalArgumentException("unknown algorithm " + cfg.str("algorithm"));
         };
         DatacenterCharacteristics ch = new DatacenterCharacteristics("x86", "Linux", "Xen", hosts, 10.0, 3.0, 0.05,

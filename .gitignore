@@ -21,6 +21,13 @@ results/main/raw/runs/
 results/main/processed/
 results/main/forecast_ablation/*/runs/
 results/main/forecast_ablation/*/scenarios/
+data/swing/
+data/main20/
+results/*/followup/**/runs/
+results/*/followup/**/scenarios/
+results/swing/forecast_ablation/
+results/swing/processed/
+results/main20/raw/
 results/paper_faithful/*/raw/runs/
 
 # Java / CloudSim build
@@ -45,3 +52,12 @@ paper/*.synctex.gz
 .vscode/
 *.log
 Thumbs.db
+
+# Never commit (copyright / private / tooling)
+AMachineLearningBasedApproachforCarbon.pdf
+CEEM-ML Paper*Gap Analysis*.md
+.agents/
+skills-lock.json
+docs/~$*
+docs/* - Copy.pptx
+graphify-out/

@@ -83,6 +83,16 @@ public final class CeemDatacenter extends PowerDatacenter {
     private long decisionNs;
     private long decisionMaxNs;
     private int ticks;
+    // inter-zone costs (A-84), off unless net.home_zone is set: input data lives in the home zone
+    private final String homeZone;
+    private final double dataGb;
+    private final double kwhPerGb;
+    private final double wanMbps;
+    private final List<String> foreignZones;
+    private double netEnergyJ;
+    private double netCarbonG;
+    private double netGb;
+    private int remoteStarts;
 
     public CeemDatacenter(String name, DatacenterCharacteristics characteristics, BasePolicy policy,
                           List<TaskSpec> tasks, CarbonSeries carbon, List<String> zones, SimConfig cfg) throws Exception {
@@ -98,6 +108,15 @@ public final class CeemDatacenter extends PowerDatacenter {
         this.vmBw = (long) cfg.dbl("vm_bw");
         this.vmSize = (long) cfg.dbl("vm_size_mb");
         this.sleepEmpty = cfg.bool("sleep_empty", true);
+        this.homeZone = cfg.str("net.home_zone", "");
+        this.dataGb = cfg.dbl("net.data_gb", 0);
+        this.kwhPerGb = cfg.dbl("net.kwh_per_gb", 0);
+        this.wanMbps = cfg.dbl("net.wan_mbps", 1000);
+        this.foreignZones = cfg.str("net.foreign_zones", "").isEmpty() ? List.of() : List.of(cfg.strs("net.foreign_zones"));
+        double share = cfg.dbl("net.resident_share", 0);
+        for (TaskSpec t : tasks) {      // data-residency: a fixed, seed-independent share of tasks, by task id
+            t.resident = share > 0 && new java.util.Random(t.id.hashCode()).nextDouble() < share;
+        }
         int n = hosts.size();
         power = new double[n];
         util = new double[n];
@@ -139,6 +158,20 @@ public final class CeemDatacenter extends PowerDatacenter {
 
     public List<Vm> runningVms() {
         return getVmList();
+    }
+
+    /** Data-residency rule (A-84): a resident task's VM may not run in a foreign zone. */
+    public boolean forbidden(Vm vm, DvfsPowerHost h) {
+        TaskSpec t = byVm.get(vm.getId());
+        return t != null && t.resident && foreignZones.contains(h.zone);
+    }
+
+    /** Network energy and carbon of moving `gb` between two zones (intensity: mean of both at `now`). */
+    private void chargeTransfer(double gb, String a, String b, double now) {
+        double j = gb * kwhPerGb * 3.6e6;
+        netGb += gb;
+        netEnergyJ += j;
+        netCarbonG += j / 3.6e6 * (carbon.observed(a, now) + carbon.observed(b, now)) / 2;
     }
 
     List<TaskSpec> tasks() {
@@ -259,6 +292,11 @@ public final class CeemDatacenter extends PowerDatacenter {
         t.start = now;
         t.startWin = (int) Math.floor((now + 1e-6) / interval);
         t.zone = host.zone;
+        if (!homeZone.isEmpty() && !host.zone.equals(homeZone)) {
+            remoteStarts++;
+            chargeTransfer(dataGb, homeZone, host.zone, now);
+            t.netDelay = dataGb * 8000 / wanMbps;     // input must arrive before the task can complete
+        }
         long perPe = Math.max(1, Math.round(t.lengthMi(vmMips, interval) / t.vcpus));
         Cloudlet cl = new Cloudlet(t.index, perPe, t.vcpus, 300, 300, new TraceUtilizationModel(t, interval),
                 new UtilizationModelNull(), new UtilizationModelNull());
@@ -277,10 +315,16 @@ public final class CeemDatacenter extends PowerDatacenter {
         target.wake();
         target.addMigratingInVm(vm);
         incrementMigrationCount();
-        if (!((DvfsPowerHost) vm.getHost()).zone.equals(target.zone)) {
-            crossZoneMigrations++;
-        }
+        String from = ((DvfsPowerHost) vm.getHost()).zone;
         double delay = vm.getRam() / ((double) target.getBw() / (2 * 8000));   // CloudSim: RAM over half the NIC
+        if (!from.equals(target.zone)) {
+            crossZoneMigrations++;
+            if (!homeZone.isEmpty()) {      // memory and input data cross the WAN instead of the LAN
+                double gb = vm.getRam() / 1024.0 + dataGb;
+                chargeTransfer(gb, from, target.zone, now);
+                delay = gb * 8000 / wanMbps;
+            }
+        }
         migrationSeconds += delay;
         double demand = t.demandAt(t.window(now, interval)) * vm.getNumberOfPes() * vm.getMips();
         migrationEnergyJ += BasePolicy.migrationEnergyJ(vm, target, demand);
@@ -372,7 +416,8 @@ public final class CeemDatacenter extends PowerDatacenter {
                     cs.getNextFinishedCloudlet();
                     TaskSpec t = byVm.get(vm.getId());
                     if (!t.finished()) {
-                        t.finish = now;
+                        // shortcut: the input transfer delay shifts completion; the VM's idle wait is not powered
+                        t.finish = now + t.netDelay;
                         completed++;
                         makespan = Math.max(makespan, now);
                     }
@@ -441,8 +486,8 @@ public final class CeemDatacenter extends PowerDatacenter {
             }
         }
         Map<String, Object> s = new LinkedHashMap<>();
-        double energy = Arrays.stream(energyJ).sum() / 3.6e6;
-        double carbonKg = Arrays.stream(carbonG).sum() / 1e3;
+        double energy = (Arrays.stream(energyJ).sum() + netEnergyJ) / 3.6e6;     // network terms are 0 unless A-84
+        double carbonKg = (Arrays.stream(carbonG).sum() + netCarbonG) / 1e3;
         s.put("energy_kwh", energy);
         s.put("carbon_kg", carbonKg);
         s.put("avg_util_active", active == 0 ? 0 : Arrays.stream(utilSec).sum() / active);
@@ -460,6 +505,11 @@ public final class CeemDatacenter extends PowerDatacenter {
         s.put("mean_queue_delay_s", started == 0 ? Double.NaN : queue / started);
         s.put("migrations", getMigrationCount());
         s.put("migrations_cross_zone", crossZoneMigrations);
+        s.put("net_energy_kwh", netEnergyJ / 3.6e6);
+        s.put("net_carbon_kg", netCarbonG / 1e3);
+        s.put("net_gb", netGb);
+        s.put("remote_starts", remoteStarts);
+        s.put("resident_tasks", (int) tasks.stream().filter(t -> t.resident).count());
         s.put("migration_time_s", migrationSeconds);
         s.put("migration_energy_est_kwh", migrationEnergyJ / 3.6e6);
         s.put("wakeups", hosts.stream().mapToInt(h -> h.wakeups).sum());

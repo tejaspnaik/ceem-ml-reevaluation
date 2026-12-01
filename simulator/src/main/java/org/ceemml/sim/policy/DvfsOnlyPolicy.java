@@ -21,7 +21,7 @@ public final class DvfsOnlyPolicy extends SvcPolicy {
     public List<Map<String, Object>> onTick(double now) {
         for (DvfsPowerHost h : hosts) {
             if (!h.getVmList().isEmpty()) {
-                h.setLevel(level(h, now));
+                h.setLevel(governorLevel(h, h.getVmList(), now));
             }
         }
         return List.of();
@@ -29,17 +29,6 @@ public final class DvfsOnlyPolicy extends SvcPolicy {
 
     @Override
     public void afterStart(DvfsPowerHost h, Vm vm, double now) {
-        h.setLevel(Math.min(h.level(), level(h, now)));
-    }
-
-    private int level(DvfsPowerHost h, double now) {
-        double demand = 0;
-        double maxU = 0;
-        for (Vm vm : h.getVmList()) {
-            double dv = measuredDemand(vm, now);
-            demand += dv;
-            maxU = Math.max(maxU, dv / capacity(vm));
-        }
-        return h.lowestLevelFor(demand, maxU, uMax);
+        h.setLevel(Math.min(h.level(), governorLevel(h, h.getVmList(), now)));
     }
 }

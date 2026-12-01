@@ -100,6 +100,18 @@ public abstract class BasePolicy extends PowerVmAllocationPolicyAbstract {
         return t.measured(t.window(now, interval), prior) * capacity(vm);
     }
 
+    /** Reactive governor (DVFS-only, Greedy+DVFS): lowest P-state keeping measured host and per-vCPU load within U_max. */
+    protected int governorLevel(DvfsPowerHost h, List<Vm> vms, double now) {
+        double demand = 0;
+        double maxU = 0;
+        for (Vm vm : vms) {
+            double dv = measuredDemand(vm, now);
+            demand += dv;
+            maxU = Math.max(maxU, dv / capacity(vm));
+        }
+        return h.lowestLevelFor(demand, maxU, uMax);
+    }
+
     /** LSTM forecast for the coming window. */
     protected double forecastDemand(Vm vm, double now) {
         TaskSpec t = dc.taskOf(vm);
@@ -120,6 +132,9 @@ public abstract class BasePolicy extends PowerVmAllocationPolicyAbstract {
     // ------------------------------------------------------------------ constraints and cost terms
     /** RAM and vCPU reservations, including VMs migrating in and moves planned in this round. */
     protected boolean fitsReservation(DvfsPowerHost h, Vm vm, Plan plan) {
+        if (dc.forbidden(vm, h)) {
+            return false;
+        }
         int i = h.getId();
         int vcpus = plan.vcpus[i] + vm.getNumberOfPes();
         for (Vm x : h.getVmList()) {

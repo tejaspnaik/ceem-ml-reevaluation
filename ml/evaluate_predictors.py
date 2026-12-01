@@ -88,7 +88,7 @@ def main():
     horizons(cfg, g, res)
 
     t = pd.DataFrame(rows)
-    for target, grp in t.groupby("target"):
+    for _, grp in t.groupby("target"):
         ref = grp.set_index("model").rmse
         t.loc[grp.index, "rmse_reduction_vs_linear_pct"] = 100 * (1 - grp.rmse / ref["Linear regression"])
         t.loc[grp.index, "rmse_reduction_vs_persistence_pct"] = 100 * (1 - grp.rmse / ref["Persistence"])
