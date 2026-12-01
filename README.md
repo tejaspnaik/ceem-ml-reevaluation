@@ -12,7 +12,7 @@ This reproduces the *method and evaluation*, not the paper's numbers, which are 
 The main study uses Google 2019 cell a tasks with co-temporal May 2019 Electricity Maps data, for five zones in the
 cell's time zone: CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM and US-SE-SOCO. It compares 8 algorithms: CEEM-ML,
 EAH, SVC and RLS, plus NPA, DVFS-only, LR-MMT and greedy_min_ci (Eq. 7). Choices: A-73…A-77 in
-[docs/assumptions_and_deviations.md](docs/assumptions_and_deviations.md). Gap status: [GAP_CLOSURE.md](GAP_CLOSURE.md).
+[docs/assumptions_and_deviations.md](docs/assumptions_and_deviations.md).
 Run it with `.\scripts\run_main.ps1`; outputs go to `results/main/`.
 
 The matrix has 400 runs (8 algorithms × 5 task counts × 10 seeds), all successful. The table gives totals over the
