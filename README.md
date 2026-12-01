@@ -11,8 +11,7 @@ This reproduces the *method and evaluation*, not the paper's numbers, which are 
 
 The main study uses Google 2019 cell a tasks with co-temporal May 2019 Electricity Maps data, for five zones in the
 cell's time zone: CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM and US-SE-SOCO. It compares 8 algorithms: CEEM-ML,
-EAH, SVC and RLS, plus NPA, DVFS-only, LR-MMT and greedy_min_ci (Eq. 7). Choices: A-73…A-77 in
-[docs/assumptions_and_deviations.md](docs/assumptions_and_deviations.md).
+EAH, SVC and RLS, plus NPA, DVFS-only, LR-MMT and greedy_min_ci (Eq. 7). Choices: assumptions A-73…A-77.
 Run it with `.\scripts\run_main.ps1`; outputs go to `results/main/`.
 
 The matrix has 400 runs (8 algorithms × 5 task counts × 10 seeds), all successful. The table gives totals over the
@@ -55,7 +54,7 @@ The sections below describe the legacy setup (Google 2011 + 2026 carbon), which 
 ## Results at a glance (legacy 2011 setup)
 
 400 paired runs (4 algorithms × 2 workloads × 5 task counts × 10 seeds, all successful); mean of the per-condition
-improvements of CEEM-ML (positive = better). Details: [`docs/reproduction_report.md`](docs/reproduction_report.md).
+improvements of CEEM-ML (positive = better).
 
 | | Paper | vs EAH | vs SVC | vs RLS |
 |---|---|---|---|---|
@@ -80,12 +79,6 @@ improvements of CEEM-ML (positive = better). Details: [`docs/reproduction_report
 
 | Document | Content |
 |---|---|
-| [docs/paper_specification_and_gaps.md](docs/paper_specification_and_gaps.md) | Phase 0 audit: reported settings, equations, gaps, figure audit, replication plan |
-| [docs/assumptions_and_deviations.md](docs/assumptions_and_deviations.md) | Every assumption (A-xx) and deviation (D-xx), with source and config key; development protocol |
-| [docs/dataset_report.md](docs/dataset_report.md) | Data sources, download/placement, field mapping, statistics, integrity (generated) |
-| [docs/experiment_protocol.md](docs/experiment_protocol.md) | Experiment matrix, pairing, metrics, statistics plan |
-| [docs/reproduction_report.md](docs/reproduction_report.md) | Final results vs. the paper's claims |
-| [docs/professor_brief.md](docs/professor_brief.md) | Plain-language walkthrough and viva questions |
 | [results/tables/summary.md](results/tables/summary.md) | All result tables (generated) |
 
 ## Setup (Windows PowerShell, no WSL)
@@ -160,7 +153,6 @@ A single simulation: `java -jar simulator\target\ceem-sim.jar results\raw\runs\<
 ```text
 configs/        replication.yaml hosts.yaml workload.yaml predictors.yaml scheduling.yaml
 data/           raw/ (inputs, git-ignored)  interim/  processed/  predictions/
-docs/           specification, assumptions, dataset report, protocol, reproduction report, professor brief
 experiments/    run_experiments.py  evaluate_results.py  make_figures.py  run_all.ps1
 ml/             common.py  prepare_data.py  train_lstm.py  train_gbr.py  evaluate_predictors.py  predict.py
                 google2019.py (supplementary 2019 study)
