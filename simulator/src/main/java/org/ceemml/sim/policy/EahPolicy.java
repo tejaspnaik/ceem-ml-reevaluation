@@ -101,6 +101,11 @@ public class EahPolicy extends BasePolicy {
                 }
             }
         }
+        return evacuate(plan, overloaded, d, estimate, now).moves;
+    }
+
+    /** Underload step: empties hosts below U_min onto active hosts, all VMs of a host or none. */
+    protected Plan evacuate(Plan plan, Set<DvfsPowerHost> overloaded, double[] d, ToDoubleFunction<Vm> estimate, double now) {
         List<DvfsPowerHost> under = new ArrayList<>();
         for (DvfsPowerHost h : hosts) {
             if (!h.getVmList().isEmpty() && !overloaded.contains(h) && !hasMigration(h)
@@ -135,6 +140,6 @@ public class EahPolicy extends BasePolicy {
                         d[h.getId()] / h.nominalMips(), uMin, h.getVmList().size());
             }
         }
-        return plan.moves;
+        return plan;
     }
 }

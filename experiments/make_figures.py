@@ -31,10 +31,10 @@ SOURCES = CFG["replication"]["experiment"]["sources"]
 # fixed slot per algorithm (validated 8-slot categorical palette, light surface)
 COLOR = {"CEEM_ML": "#2a78d6", "EAH": "#eb6834", "SVC": "#1baf7a", "RLS": "#eda100", "NPA": "#e87ba4",
          "DVFS_ONLY": "#008300", "LR_MMT": "#6250d6", "GREEDY_MIN_CI": "#e34948",
-         "GREEDY_DVFS": "#7f4f24", "GREEDY_V2": "#0b0b0b"}    # 9th, 10th series (A-81, A-87): apart from the 8 slots
+         "GREEDY_DVFS": "#7f4f24", "CAPS": "#0b0b0b"}    # 9th, 10th series (A-81, A-87): apart from the 8 slots
 LABEL = {"CEEM_ML": "CEEM-ML", "EAH": "EAH", "SVC": "SVC", "RLS": "RLS", "NPA": "NPA", "DVFS_ONLY": "DVFS-only",
          "LR_MMT": "LR-MMT", "GREEDY_MIN_CI": "greedy min-CI", "GREEDY_DVFS": "greedy + DVFS",
-         "GREEDY_V2": "greedy v2"}
+         "CAPS": "CAPS"}
 SOURCE = {"google": f"Google Cluster Trace {CFG['replication']['trace']}", "synthetic": "Synthetic Poisson workload"}
 METRIC = {"energy_kwh": ("Total energy (kWh)", 1), "carbon_kg": ("Carbon emissions (kgCO2)", 1),
           "sla_violation_pct": ("SLA violation rate (% of tasks)", 1), "avg_util_active": ("Average utilisation of powered-on hosts (%)", 100),

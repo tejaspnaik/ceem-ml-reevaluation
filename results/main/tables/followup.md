@@ -302,104 +302,152 @@ Cleanest zone in the 80 test-run hours: {'SE': 67, 'FR': 13}.
 | GREEDY_DVFS vs GREEDY_MIN_CI | sla_violation_pct | 10 | -4.78 | 2.6505 | 0.0028 | 0.002 | 10 | 0.0172 | False |
 
 
-## 7. Greedy v2: no forecast, instant governor, transfer check (A-87)
+## 7. CAPS: carbon-aware packing with slack reclaiming, no ML (A-87)
 
-Same VM sizes as before. Family = 3 baselines x 3 metrics per setup.
+Its two weights were chosen on 10 training windows. Same VM sizes as before. Family = 3 baselines x 3 metrics per setup.
 
 ### 2019 main
 
 | label | energy_kwh | carbon_kg | sla_violation_pct | avg_util_active | mean_freq_ratio_active |
 |---|---|---|---|---|---|
+| CAPS | 0.66 | 0.0243 | 0.0353 | 0.1483 | 0.4583 |
 | CEEM_ML | 0.6608 | 0.0261 | 0.5147 | 0.1447 | 0.45 |
 | EAH | 0.7474 | 0.2247 | 0.0353 | 0.1392 | 1.0 |
 | GREEDY_DVFS | 0.6783 | 0.0289 | 0.118 | 0.144 | 0.4643 |
 | GREEDY_MIN_CI | 0.7962 | 0.0337 | 0.0373 | 0.1443 | 1.0 |
-| GREEDY_V2 | 0.6776 | 0.0278 | 0.0373 | 0.1443 | 0.463 |
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
-| GREEDY_V2 vs GREEDY_DVFS | energy_kwh | 10 | 0.0449 | 0.2438 | 0.6865 | 0.6895 | 5 | 0.9828 | False |
-| GREEDY_V2 vs GREEDY_DVFS | carbon_kg | 10 | 0.6386 | 1.3956 | 0.3276 | 0.3867 | 7 | 0.9828 | False |
-| GREEDY_V2 vs GREEDY_DVFS | sla_violation_pct | 10 | 0.0807 | 0.1161 | 0.1504 | 0.125 | 4 | 0.7518 | False |
-| GREEDY_V2 vs CEEM_ML | energy_kwh | 10 | -1.7099 | 1.7269 | 0.0519 | 0.0312 | 9 | 0.363 | False |
-| GREEDY_V2 vs CEEM_ML | carbon_kg | 10 | -2.696 | 3.4366 | 0.1097 | 0.1094 | 8 | 0.6582 | False |
-| GREEDY_V2 vs CEEM_ML | sla_violation_pct | 10 | 0.4773 | 0.7321 | 0.1743 | 0.0312 | 6 | 0.7518 | False |
-| GREEDY_V2 vs EAH | energy_kwh | 10 | 11.4619 | 2.6347 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | carbon_kg | 10 | 88.5492 | 5.3112 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | sla_violation_pct | 10 | -0.002 | 0.0045 | 0.3434 | 1.0 | 1 | 0.9828 | False |
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 1.7166 | 1.7217 | 0.0505 | 0.0293 | 8 | 0.3033 | False |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | 5.3946 | 4.8309 | 0.0324 | 0.0312 | 7 | 0.2271 | False |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 0.0827 | 0.1162 | 0.142 | 0.125 | 4 | 0.5682 | False |
+| CAPS vs CEEM_ML | energy_kwh | 10 | 0.0617 | 1.6584 | 0.9348 | 0.9316 | 6 | 1.0 | False |
+| CAPS vs CEEM_ML | carbon_kg | 10 | 2.6899 | 3.2522 | 0.0941 | 0.1191 | 5 | 0.4707 | False |
+| CAPS vs CEEM_ML | sla_violation_pct | 10 | 0.4793 | 0.7366 | 0.1751 | 0.0312 | 6 | 0.5682 | False |
+| CAPS vs EAH | energy_kwh | 10 | 13.0446 | 2.1042 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | carbon_kg | 10 | 89.2163 | 5.1299 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | 0.0 | 0.0 | 1.0 | 1.0 | 0 | 1.0 | False |
 
 ### 2019 swing
 
 | label | energy_kwh | carbon_kg | sla_violation_pct | avg_util_active | mean_freq_ratio_active |
 |---|---|---|---|---|---|
+| CAPS | 0.636 | 0.0738 | 0.038 | 0.1486 | 0.4581 |
 | CEEM_ML LSTM/GBR | 0.6423 | 0.0747 | 0.5733 | 0.1442 | 0.448 |
 | EAH | 0.7474 | 0.2579 | 0.0353 | 0.1392 | 1.0 |
 | GREEDY_DVFS | 0.6783 | 0.0789 | 0.118 | 0.144 | 0.4643 |
 | GREEDY_MIN_CI | 0.7962 | 0.0926 | 0.0373 | 0.1443 | 1.0 |
-| GREEDY_V2 | 0.6782 | 0.0787 | 0.0373 | 0.1439 | 0.4624 |
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
-| GREEDY_V2 vs GREEDY_DVFS | energy_kwh | 10 | -0.0628 | 0.3296 | 0.6766 | 0.6816 | 6 | 1.0 | False |
-| GREEDY_V2 vs GREEDY_DVFS | carbon_kg | 10 | 0.089 | 0.6279 | 0.7557 | 0.8359 | 5 | 1.0 | False |
-| GREEDY_V2 vs GREEDY_DVFS | sla_violation_pct | 10 | 0.0807 | 0.1161 | 0.1504 | 0.125 | 4 | 0.7518 | False |
-| GREEDY_V2 vs CEEM_ML LSTM/GBR | energy_kwh | 10 | -4.0875 | 1.8616 | 0.0008 | 0.002 | 10 | 0.0054 | True |
-| GREEDY_V2 vs CEEM_ML LSTM/GBR | carbon_kg | 10 | -4.2209 | 2.895 | 0.0093 | 0.0039 | 9 | 0.0555 | False |
-| GREEDY_V2 vs CEEM_ML LSTM/GBR | sla_violation_pct | 10 | 0.536 | 0.8346 | 0.1802 | 0.0312 | 6 | 0.7518 | False |
-| GREEDY_V2 vs EAH | energy_kwh | 10 | 11.3774 | 2.5581 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | carbon_kg | 10 | 63.7392 | 11.098 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | sla_violation_pct | 10 | -0.002 | 0.0045 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 3.9934 | 2.5077 | 0.0057 | 0.0059 | 9 | 0.0401 | False |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | 4.3474 | 2.955 | 0.0088 | 0.0059 | 9 | 0.053 | False |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 0.08 | 0.1161 | 0.1533 | 0.125 | 4 | 0.7667 | False |
+| CAPS vs CEEM_ML LSTM/GBR | energy_kwh | 10 | 0.3756 | 1.4694 | 0.5773 | 0.6348 | 6 | 1.0 | False |
+| CAPS vs CEEM_ML LSTM/GBR | carbon_kg | 10 | 0.4569 | 1.5436 | 0.5199 | 0.5352 | 5 | 1.0 | False |
+| CAPS vs CEEM_ML LSTM/GBR | sla_violation_pct | 10 | 0.5353 | 0.8331 | 0.18 | 0.0312 | 6 | 0.7667 | False |
+| CAPS vs EAH | energy_kwh | 10 | 15.134 | 2.4537 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | carbon_kg | 10 | 65.2022 | 11.2893 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | -0.0027 | 0.006 | 0.3434 | 1.0 | 1 | 1.0 | False |
 
 ### 2019 europe
 
 | label | energy_kwh | carbon_kg | sla_violation_pct | avg_util_active | mean_freq_ratio_active |
 |---|---|---|---|---|---|
+| CAPS | 0.62 | 0.0136 | 0.0367 | 0.1476 | 0.4576 |
 | CEEM_ML LSTM/GBR | 0.6243 | 0.0139 | 0.5453 | 0.1431 | 0.4484 |
 | EAH | 0.7468 | 0.2538 | 0.0353 | 0.1394 | 1.0 |
 | GREEDY_DVFS | 0.671 | 0.0135 | 0.1327 | 0.1431 | 0.4633 |
 | GREEDY_MIN_CI | 0.7894 | 0.016 | 0.0333 | 0.1435 | 1.0 |
-| GREEDY_V2 | 0.6685 | 0.0135 | 0.0353 | 0.1434 | 0.4618 |
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
-| GREEDY_V2 vs GREEDY_DVFS | energy_kwh | 10 | 0.2411 | 0.5917 | 0.3807 | 0.5645 | 6 | 1.0 | False |
-| GREEDY_V2 vs GREEDY_DVFS | carbon_kg | 10 | 0.2171 | 0.9676 | 0.6239 | 0.75 | 6 | 1.0 | False |
-| GREEDY_V2 vs GREEDY_DVFS | sla_violation_pct | 10 | 0.0973 | 0.1179 | 0.0948 | 0.0625 | 5 | 0.5686 | False |
-| GREEDY_V2 vs CEEM_ML LSTM/GBR | energy_kwh | 10 | -4.7363 | 1.8629 | 0.0003 | 0.002 | 10 | 0.0019 | True |
-| GREEDY_V2 vs CEEM_ML LSTM/GBR | carbon_kg | 10 | 1.7674 | 2.9771 | 0.2122 | 0.2109 | 6 | 0.8856 | False |
-| GREEDY_V2 vs CEEM_ML LSTM/GBR | sla_violation_pct | 10 | 0.51 | 0.7878 | 0.1771 | 0.0312 | 6 | 0.8856 | False |
-| GREEDY_V2 vs EAH | energy_kwh | 10 | 12.2308 | 2.1881 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | carbon_kg | 10 | 91.3157 | 7.2309 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | sla_violation_pct | 10 | 0.0 | 0.0 | 1.0 | 1.0 | 0 | 1.0 | False |
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 4.3645 | 2.7201 | 0.0055 | 0.0098 | 9 | 0.0384 | False |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | -1.2233 | 4.175 | 0.524 | 0.5254 | 7 | 1.0 | False |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 0.096 | 0.1173 | 0.0971 | 0.0625 | 5 | 0.5825 | False |
+| CAPS vs CEEM_ML LSTM/GBR | energy_kwh | 10 | -0.1296 | 1.5267 | 0.852 | 0.8594 | 6 | 1.0 | False |
+| CAPS vs CEEM_ML LSTM/GBR | carbon_kg | 10 | 0.794 | 1.9132 | 0.3723 | 0.3555 | 6 | 1.0 | False |
+| CAPS vs CEEM_ML LSTM/GBR | sla_violation_pct | 10 | 0.5087 | 0.7849 | 0.1767 | 0.0312 | 6 | 0.8833 | False |
+| CAPS vs EAH | energy_kwh | 10 | 16.0273 | 2.0396 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | carbon_kg | 10 | 91.2699 | 7.2211 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | -0.0013 | 0.003 | 0.3434 | 1.0 | 1 | 1.0 | False |
 
 ### 2011
 
 | label | energy_kwh | carbon_kg | sla_violation_pct | avg_util_active | mean_freq_ratio_active |
 |---|---|---|---|---|---|
+| CAPS | 3.5371 | 0.1632 | 4.738 | 0.4888 | 0.7753 |
 | CEEM_ML | 3.7871 | 0.2058 | 8.7293 | 0.3976 | 0.7687 |
 | EAH | 3.8304 | 1.2312 | 4.268 | 0.442 | 1.0 |
 | GREEDY_DVFS | 3.7915 | 0.1966 | 9.2973 | 0.4365 | 0.7787 |
 | GREEDY_MIN_CI | 4.1701 | 0.2104 | 4.5173 | 0.4473 | 1.0 |
-| GREEDY_V2 | 3.779 | 0.1916 | 4.5173 | 0.4473 | 0.7837 |
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
-| GREEDY_V2 vs GREEDY_DVFS | energy_kwh | 10 | 0.3207 | 0.6531 | 0.2954 | 0.2852 | 6 | 0.5908 | False |
-| GREEDY_V2 vs GREEDY_DVFS | carbon_kg | 10 | 0.8768 | 1.1211 | 0.1106 | 0.1074 | 6 | 0.3319 | False |
-| GREEDY_V2 vs GREEDY_DVFS | sla_violation_pct | 10 | 4.78 | 2.6505 | 0.0028 | 0.002 | 10 | 0.0221 | False |
-| GREEDY_V2 vs CEEM_ML | energy_kwh | 10 | -0.7947 | 2.3283 | 0.4598 | 0.457 | 7 | 0.5908 | False |
-| GREEDY_V2 vs CEEM_ML | carbon_kg | 10 | 6.3523 | 3.8024 | 0.0044 | 0.0059 | 9 | 0.0261 | False |
-| GREEDY_V2 vs CEEM_ML | sla_violation_pct | 10 | 4.212 | 2.4165 | 0.0034 | 0.002 | 10 | 0.0237 | False |
-| GREEDY_V2 vs EAH | energy_kwh | 10 | 3.0874 | 3.3413 | 0.0662 | 0.0859 | 7 | 0.3308 | False |
-| GREEDY_V2 vs EAH | carbon_kg | 10 | 85.2823 | 3.7755 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | sla_violation_pct | 10 | -0.2493 | 0.2784 | 0.0734 | 0.0742 | 7 | 0.3308 | False |
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 6.0574 | 1.4265 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | 7.7247 | 3.8529 | 0.0014 | 0.0039 | 9 | 0.0071 | True |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 4.5593 | 2.355 | 0.0018 | 0.002 | 10 | 0.0071 | True |
+| CAPS vs CEEM_ML | energy_kwh | 10 | 4.9923 | 3.2037 | 0.0065 | 0.0059 | 9 | 0.013 | False |
+| CAPS vs CEEM_ML | carbon_kg | 10 | 12.9226 | 5.3062 | 0.0004 | 0.002 | 10 | 0.0023 | True |
+| CAPS vs CEEM_ML | sla_violation_pct | 10 | 3.9913 | 2.3858 | 0.0043 | 0.002 | 10 | 0.013 | False |
+| CAPS vs EAH | energy_kwh | 10 | 8.7494 | 3.4934 | 0.0003 | 0.002 | 10 | 0.0022 | True |
+| CAPS vs EAH | carbon_kg | 10 | 86.4957 | 3.8498 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | -0.47 | 0.574 | 0.097 | 0.0703 | 7 | 0.097 | False |
 
-### Inter-zone costs (main, N = 500; settings as in section 4)
+### 2019 main, CAPS vs every scheduler (family of 27)
+
+| comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
+|---|---|---|---|---|---|---|---|---|---|
+| CAPS vs CEEM_ML | energy_kwh | 10 | 0.0617 | 1.6584 | 0.9348 | 0.9316 | 6 | 1.0 | False |
+| CAPS vs CEEM_ML | carbon_kg | 10 | 2.6899 | 3.2522 | 0.0941 | 0.1191 | 5 | 1.0 | False |
+| CAPS vs CEEM_ML | sla_violation_pct | 10 | 0.4793 | 0.7366 | 0.1751 | 0.0312 | 6 | 1.0 | False |
+| CAPS vs DVFS_ONLY | energy_kwh | 10 | 96.8389 | 0.9093 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs DVFS_ONLY | carbon_kg | 10 | 99.6899 | 0.144 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs DVFS_ONLY | sla_violation_pct | 10 | 1.368 | 2.8958 | 0.313 | 0.0625 | 5 | 1.0 | False |
+| CAPS vs EAH | energy_kwh | 10 | 13.0446 | 2.1042 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | carbon_kg | 10 | 89.2163 | 5.1299 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | 0.0 | 0.0 | 1.0 | 1.0 | 0 | 1.0 | False |
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 1.7166 | 1.7217 | 0.0505 | 0.0293 | 8 | 0.6066 | False |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | 5.3946 | 4.8309 | 0.0324 | 0.0312 | 7 | 0.4217 | False |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 0.0827 | 0.1162 | 0.142 | 0.125 | 4 | 1.0 | False |
+| CAPS vs GREEDY_MIN_CI | energy_kwh | 10 | 15.8205 | 2.1297 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs GREEDY_MIN_CI | carbon_kg | 10 | 18.8351 | 4.0202 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs GREEDY_MIN_CI | sla_violation_pct | 10 | 0.002 | 0.0045 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs LR_MMT | energy_kwh | 10 | 12.9712 | 2.1213 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs LR_MMT | carbon_kg | 10 | 89.2183 | 5.1312 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs LR_MMT | sla_violation_pct | 10 | 0.0767 | 0.1734 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs NPA | energy_kwh | 10 | 96.8626 | 0.9024 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs NPA | carbon_kg | 10 | 99.693 | 0.1418 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs NPA | sla_violation_pct | 10 | 1.1133 | 2.5185 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs RLS | energy_kwh | 10 | 15.9553 | 2.9373 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs RLS | carbon_kg | 10 | 87.8494 | 5.5345 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs RLS | sla_violation_pct | 10 | 0.002 | 0.0045 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs SVC | energy_kwh | 10 | 45.5747 | 6.0953 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs SVC | carbon_kg | 10 | 93.2404 | 4.2423 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs SVC | sla_violation_pct | 10 | 1.1133 | 2.5185 | 0.3434 | 1.0 | 1 | 1.0 | False |
+
+### Inter-zone costs (main, N = 500; settings as in section 4; family of 46)
 
 `GREEDY_DVFS <setting>` always moves, `GREEDY_DVFS stay_home` never does.
 
 | label | energy_kwh | carbon_kg | net_gb | remote_starts | sla_violation_pct |
 |---|---|---|---|---|---|
+| CAPS data_0.1 | 0.9504 | 0.2224 | 18.54 | 174.9 | 0.08 |
+| CAPS data_2 | 0.6815 | 0.2912 | 2.4 | 1.2 | 0.1 |
+| CAPS default | 0.658 | 0.2858 | 0.85 | 1.2 | 0.04 |
+| CAPS kwh_0 | 0.6429 | 0.0158 | 258.25 | 500.0 | 0.1 |
+| CAPS kwh_0.06 | 0.6815 | 0.2912 | 0.6 | 1.2 | 0.04 |
+| CAPS off | 0.6421 | 0.0157 | 0.0 | 0.0 | 0.04 |
+| CAPS resident_0.5 | 0.6616 | 0.2868 | 0.85 | 1.2 | 0.04 |
+| CAPS resident_1 | 0.6545 | 0.2866 | 0.6 | 1.2 | 0.04 |
+| CEEM_ML data_0.1 | 1.5147 | 0.1965 | 58.4 | 500.0 | 0.78 |
+| CEEM_ML data_2 | 15.8847 | 3.4066 | 1015.6 | 500.0 | 36.2 |
+| CEEM_ML default | 4.5388 | 0.8723 | 260.0 | 500.0 | 0.88 |
+| CEEM_ML kwh_0 | 0.6388 | 0.0157 | 260.0 | 500.0 | 0.88 |
+| CEEM_ML kwh_0.06 | 16.2388 | 3.4423 | 260.0 | 500.0 | 0.88 |
+| CEEM_ML off | 0.6375 | 0.0156 | 0.0 | 0.0 | 0.68 |
+| CEEM_ML resident_0.5 | 7.4168 | 1.488 | 452.65 | 500.0 | 1.04 |
+| CEEM_ML resident_1 | 4.5387 | 1.3286 | 260.0 | 500.0 | 0.72 |
 | EAH data_0.1 | 6.0253 | 1.8765 | 350.74 | 397.7 | 0.54 |
 | EAH data_2 | 21.6266 | 7.1196 | 1383.8 | 398.6 | 28.52 |
 | EAH default | 9.3828 | 3.0199 | 574.1 | 398.7 | 0.74 |
@@ -418,32 +466,55 @@ Same VM sizes as before. Family = 3 baselines x 3 metrics per setup.
 | GREEDY_DVFS resident_0.5 | 6.4721 | 1.31 | 388.4 | 500.0 | 0.82 |
 | GREEDY_DVFS resident_1 | 4.5008 | 1.3174 | 256.0 | 500.0 | 0.32 |
 | GREEDY_DVFS stay_home | 0.6604 | 0.2918 | 0.0 | 0.0 | 0.3 |
-| GREEDY_V2 data_0.1 | 1.4092 | 0.1856 | 49.88 | 498.8 | 0.06 |
-| GREEDY_V2 data_2 | 0.697 | 0.2984 | 2.4 | 1.2 | 0.12 |
-| GREEDY_V2 default | 0.6797 | 0.2937 | 1.0 | 2.0 | 0.06 |
-| GREEDY_V2 kwh_0 | 0.6599 | 0.0162 | 255.5 | 500.0 | 0.18 |
-| GREEDY_V2 kwh_0.06 | 0.697 | 0.2984 | 0.6 | 1.2 | 0.06 |
-| GREEDY_V2 off | 0.659 | 0.0161 | 0.0 | 0.0 | 0.06 |
-| GREEDY_V2 resident_0.5 | 0.6824 | 0.2953 | 0.85 | 1.7 | 0.06 |
-| GREEDY_V2 resident_1 | 0.67 | 0.2938 | 0.6 | 1.2 | 0.06 |
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
-| GREEDY_V2 off vs GREEDY_DVFS off | carbon_kg | 10 | -0.1016 | 0.8036 | 0.7813 | 0.9062 | 6 | 1.0 | False |
-| GREEDY_V2 default vs GREEDY_DVFS default | carbon_kg | 10 | 67.2816 | 10.08 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 data_0.1 vs GREEDY_DVFS data_0.1 | carbon_kg | 10 | 2.4838 | 5.6146 | 0.3431 | 0.4727 | 6 | 1.0 | False |
-| GREEDY_V2 data_2 vs GREEDY_DVFS data_2 | carbon_kg | 10 | 91.4942 | 2.7936 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 kwh_0 vs GREEDY_DVFS kwh_0 | carbon_kg | 10 | -0.0682 | 0.8103 | 0.8532 | 0.9355 | 6 | 1.0 | False |
-| GREEDY_V2 kwh_0.06 vs GREEDY_DVFS kwh_0.06 | carbon_kg | 10 | 91.565 | 2.743 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 resident_0.5 vs GREEDY_DVFS resident_0.5 | carbon_kg | 10 | 78.0711 | 6.493 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 resident_1 vs GREEDY_DVFS resident_1 | carbon_kg | 10 | 78.7954 | 5.9079 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 default vs GREEDY_DVFS stay_home | carbon_kg | 10 | -1.1874 | 2.0935 | 0.2315 | 0.2734 | 6 | 1.0 | False |
-| GREEDY_V2 data_0.1 vs GREEDY_DVFS stay_home | carbon_kg | 10 | 21.95 | 23.8542 | 0.0671 | 0.0605 | 7 | 0.6038 | False |
-| GREEDY_V2 data_2 vs GREEDY_DVFS stay_home | carbon_kg | 10 | -1.9383 | 4.2453 | 0.3286 | 0.4473 | 5 | 1.0 | False |
-| GREEDY_V2 kwh_0 vs GREEDY_DVFS stay_home | carbon_kg | 10 | 94.8892 | 1.2958 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 kwh_0.06 vs GREEDY_DVFS stay_home | carbon_kg | 10 | -1.9383 | 4.2453 | 0.3286 | 0.4473 | 5 | 1.0 | False |
-| GREEDY_V2 resident_0.5 vs GREEDY_DVFS stay_home | carbon_kg | 10 | -1.5617 | 2.165 | 0.1371 | 0.1973 | 6 | 1.0 | False |
-| GREEDY_V2 resident_1 vs GREEDY_DVFS stay_home | carbon_kg | 10 | -0.6868 | 1.5324 | 0.3371 | 0.4473 | 5 | 1.0 | False |
+| CAPS off vs GREEDY_DVFS off | energy_kwh | 10 | 1.4016 | 3.4667 | 0.3842 | 0.3867 | 6 | 1.0 | False |
+| CAPS off vs GREEDY_DVFS off | carbon_kg | 10 | 1.3806 | 3.4321 | 0.3866 | 0.3848 | 6 | 1.0 | False |
+| CAPS default vs GREEDY_DVFS default | energy_kwh | 10 | 85.7775 | 3.8023 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS default vs GREEDY_DVFS default | carbon_kg | 10 | 68.1321 | 9.4992 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS data_0.1 vs GREEDY_DVFS data_0.1 | energy_kwh | 10 | 39.0796 | 17.4572 | 0.0007 | 0.002 | 10 | 0.0169 | False |
+| CAPS data_0.1 vs GREEDY_DVFS data_0.1 | carbon_kg | 10 | -13.6296 | 24.9883 | 0.2485 | 0.3066 | 5 | 1.0 | False |
+| CAPS data_2 vs GREEDY_DVFS data_2 | energy_kwh | 10 | 95.7437 | 1.3846 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS data_2 vs GREEDY_DVFS data_2 | carbon_kg | 10 | 91.6884 | 2.6058 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS kwh_0 vs GREEDY_DVFS kwh_0 | energy_kwh | 10 | 1.4521 | 3.4815 | 0.3701 | 0.3672 | 6 | 1.0 | False |
+| CAPS kwh_0 vs GREEDY_DVFS kwh_0 | carbon_kg | 10 | 1.158 | 3.4382 | 0.4656 | 0.4668 | 5 | 1.0 | False |
+| CAPS kwh_0.06 vs GREEDY_DVFS kwh_0.06 | energy_kwh | 10 | 95.8229 | 1.3045 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS kwh_0.06 vs GREEDY_DVFS kwh_0.06 | carbon_kg | 10 | 91.7583 | 2.551 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_0.5 vs GREEDY_DVFS resident_0.5 | energy_kwh | 10 | 89.707 | 3.1695 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_0.5 vs GREEDY_DVFS resident_0.5 | carbon_kg | 10 | 78.6289 | 6.1787 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_1 vs GREEDY_DVFS resident_1 | energy_kwh | 10 | 85.8411 | 3.772 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_1 vs GREEDY_DVFS resident_1 | carbon_kg | 10 | 79.2452 | 5.4565 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS off vs CEEM_ML off | energy_kwh | 10 | -1.4968 | 3.0756 | 0.2995 | 0.293 | 6 | 1.0 | False |
+| CAPS off vs CEEM_ML off | carbon_kg | 10 | -1.5218 | 2.9613 | 0.2749 | 0.2715 | 6 | 1.0 | False |
+| CAPS default vs CEEM_ML default | energy_kwh | 10 | 85.8627 | 3.8055 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS default vs CEEM_ML default | carbon_kg | 10 | 68.3379 | 9.4286 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS data_0.1 vs CEEM_ML data_0.1 | energy_kwh | 10 | 38.8623 | 18.6098 | 0.0011 | 0.0039 | 9 | 0.026 | False |
+| CAPS data_0.1 vs CEEM_ML data_0.1 | carbon_kg | 10 | -12.7896 | 26.5576 | 0.3043 | 0.3301 | 5 | 1.0 | False |
+| CAPS data_2 vs CEEM_ML data_2 | energy_kwh | 10 | 95.7763 | 1.3484 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS data_2 vs CEEM_ML data_2 | carbon_kg | 10 | 91.719 | 2.5809 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS kwh_0 vs CEEM_ML kwh_0 | energy_kwh | 10 | -1.4424 | 3.1335 | 0.3249 | 0.3164 | 6 | 1.0 | False |
+| CAPS kwh_0 vs CEEM_ML kwh_0 | carbon_kg | 10 | -1.4933 | 2.9878 | 0.2874 | 0.2812 | 6 | 1.0 | False |
+| CAPS kwh_0.06 vs CEEM_ML kwh_0.06 | energy_kwh | 10 | 95.8835 | 1.258 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS kwh_0.06 vs CEEM_ML kwh_0.06 | carbon_kg | 10 | 91.8242 | 2.508 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_0.5 vs CEEM_ML resident_0.5 | energy_kwh | 10 | 91.0515 | 2.4737 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_0.5 vs CEEM_ML resident_0.5 | carbon_kg | 10 | 81.4686 | 5.0311 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_1 vs CEEM_ML resident_1 | energy_kwh | 10 | 85.9192 | 3.7954 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS resident_1 vs CEEM_ML resident_1 | carbon_kg | 10 | 79.3842 | 5.4637 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS default vs GREEDY_DVFS stay_home | energy_kwh | 10 | -0.3854 | 5.017 | 0.8659 | 0.8672 | 5 | 1.0 | False |
+| CAPS default vs GREEDY_DVFS stay_home | carbon_kg | 10 | 0.8336 | 3.5564 | 0.6088 | 0.6113 | 5 | 1.0 | False |
+| CAPS data_0.1 vs GREEDY_DVFS stay_home | energy_kwh | 10 | -39.7156 | 23.0071 | 0.0036 | 0.002 | 10 | 0.0826 | False |
+| CAPS data_0.1 vs GREEDY_DVFS stay_home | carbon_kg | 10 | 16.4382 | 14.833 | 0.0335 | 0.0371 | 8 | 0.7365 | False |
+| CAPS data_2 vs GREEDY_DVFS stay_home | energy_kwh | 10 | -3.1611 | 10.5074 | 0.5133 | 0.7578 | 5 | 1.0 | False |
+| CAPS data_2 vs GREEDY_DVFS stay_home | carbon_kg | 10 | -0.6152 | 5.4213 | 0.8032 | 0.8281 | 5 | 1.0 | False |
+| CAPS kwh_0 vs GREEDY_DVFS stay_home | energy_kwh | 10 | 1.3988 | 3.4659 | 0.3851 | 0.3867 | 6 | 1.0 | False |
+| CAPS kwh_0 vs GREEDY_DVFS stay_home | carbon_kg | 10 | 94.9607 | 1.2401 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS kwh_0.06 vs GREEDY_DVFS stay_home | energy_kwh | 10 | -3.1611 | 10.5074 | 0.5133 | 0.7578 | 5 | 1.0 | False |
+| CAPS kwh_0.06 vs GREEDY_DVFS stay_home | carbon_kg | 10 | -0.6152 | 5.4213 | 0.8032 | 0.8281 | 5 | 1.0 | False |
+| CAPS resident_0.5 vs GREEDY_DVFS stay_home | energy_kwh | 10 | -0.8089 | 5.7512 | 0.7576 | 0.7871 | 5 | 1.0 | False |
+| CAPS resident_0.5 vs GREEDY_DVFS stay_home | carbon_kg | 10 | 0.564 | 3.7599 | 0.7422 | 0.7324 | 5 | 1.0 | False |
+| CAPS resident_1 vs GREEDY_DVFS stay_home | energy_kwh | 10 | 0.0274 | 4.385 | 0.989 | 0.9961 | 5 | 1.0 | False |
+| CAPS resident_1 vs GREEDY_DVFS stay_home | carbon_kg | 10 | 0.6363 | 3.6965 | 0.706 | 0.6953 | 5 | 1.0 | False |
 
 
 ## 8. VMs that fit the job, for every scheduler (A-88)
@@ -454,6 +525,8 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 
 | label | energy_kwh | carbon_kg | sla_violation_pct | avg_util_active | mean_freq_ratio_active |
 |---|---|---|---|---|---|
+| CAPS after | 0.511 | 0.0123 | 0.0627 | 0.208 | 0.5102 |
+| CAPS before | 0.66 | 0.0243 | 0.0353 | 0.1483 | 0.4583 |
 | CEEM_ML after | 0.5205 | 0.0124 | 3.482 | 0.1902 | 0.4727 |
 | CEEM_ML before | 0.6608 | 0.0261 | 0.5147 | 0.1447 | 0.45 |
 | DVFS_ONLY after | 22.2091 | 6.9413 | 4.594 | 0.16 | 0.4732 |
@@ -464,8 +537,6 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 | GREEDY_DVFS before | 0.6783 | 0.0289 | 0.118 | 0.144 | 0.4643 |
 | GREEDY_MIN_CI after | 0.6229 | 0.0149 | 0.0667 | 0.1976 | 1.0 |
 | GREEDY_MIN_CI before | 0.7962 | 0.0337 | 0.0373 | 0.1443 | 1.0 |
-| GREEDY_V2 after | 0.5309 | 0.0127 | 0.0667 | 0.1976 | 0.509 |
-| GREEDY_V2 before | 0.6776 | 0.0278 | 0.0373 | 0.1443 | 0.463 |
 | LR_MMT after | 0.6045 | 0.1752 | 0.2453 | 0.1944 | 1.0 |
 | LR_MMT before | 0.7466 | 0.2248 | 0.112 | 0.1398 | 1.0 |
 | NPA after | 22.3017 | 6.9713 | 1.8533 | 0.1612 | 1.0 |
@@ -479,6 +550,9 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
+| CAPS after vs CAPS before | energy_kwh | 10 | 20.5436 | 3.6321 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS after vs CAPS before | carbon_kg | 10 | 27.1368 | 6.6586 | 0.0 | 0.002 | 10 | 0.0002 | True |
+| CAPS after vs CAPS before | sla_violation_pct | 10 | -0.0273 | 0.0618 | 0.3434 | 1.0 | 1 | 1.0 | False |
 | CEEM_ML after vs CEEM_ML before | energy_kwh | 10 | 19.9987 | 4.8055 | 0.0 | 0.002 | 10 | 0.0001 | True |
 | CEEM_ML after vs CEEM_ML before | carbon_kg | 10 | 28.1394 | 7.5111 | 0.0 | 0.002 | 10 | 0.0003 | True |
 | CEEM_ML after vs CEEM_ML before | sla_violation_pct | 10 | -2.9673 | 3.4573 | 0.0841 | 0.002 | 10 | 1.0 | False |
@@ -494,9 +568,6 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 | GREEDY_MIN_CI after vs GREEDY_MIN_CI before | energy_kwh | 10 | 19.3657 | 3.0294 | 0.0 | 0.002 | 10 | 0.0 | True |
 | GREEDY_MIN_CI after vs GREEDY_MIN_CI before | carbon_kg | 10 | 27.9119 | 7.7326 | 0.0 | 0.002 | 10 | 0.0004 | True |
 | GREEDY_MIN_CI after vs GREEDY_MIN_CI before | sla_violation_pct | 10 | -0.0293 | 0.0664 | 0.3434 | 1.0 | 1 | 1.0 | False |
-| GREEDY_V2 after vs GREEDY_V2 before | energy_kwh | 10 | 20.0206 | 3.6179 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 after vs GREEDY_V2 before | carbon_kg | 10 | 28.4658 | 7.0873 | 0.0 | 0.002 | 10 | 0.0002 | True |
-| GREEDY_V2 after vs GREEDY_V2 before | sla_violation_pct | 10 | -0.0293 | 0.0664 | 0.3434 | 1.0 | 1 | 1.0 | False |
 | LR_MMT after vs LR_MMT before | energy_kwh | 10 | 17.7958 | 3.0609 | 0.0 | 0.002 | 10 | 0.0 | True |
 | LR_MMT after vs LR_MMT before | carbon_kg | 10 | 24.8684 | 12.9288 | 0.0018 | 0.002 | 10 | 0.0296 | False |
 | LR_MMT after vs LR_MMT before | sla_violation_pct | 10 | -0.1333 | 0.3016 | 0.3434 | 1.0 | 1 | 1.0 | False |
@@ -510,43 +581,53 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 | SVC after vs SVC before | carbon_kg | 10 | 29.0762 | 8.7784 | 0.0 | 0.002 | 10 | 0.0007 | True |
 | SVC after vs SVC before | sla_violation_pct | 10 | -0.7047 | 1.5941 | 0.3434 | 1.0 | 1 | 1.0 | False |
 
-### 2019: greedy v2 vs every scheduler, all with the smaller VMs (family of 27)
+### 2019: CAPS vs every scheduler, all with the smaller VMs (family of 27)
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
-| GREEDY_V2 vs CEEM_ML | energy_kwh | 10 | -1.7551 | 1.0597 | 0.0046 | 0.0098 | 9 | 0.0595 | False |
-| GREEDY_V2 vs CEEM_ML | carbon_kg | 10 | -1.754 | 1.0615 | 0.0046 | 0.0059 | 9 | 0.0595 | False |
-| GREEDY_V2 vs CEEM_ML | sla_violation_pct | 10 | 3.4153 | 4.0908 | 0.0915 | 0.002 | 10 | 0.7323 | False |
-| GREEDY_V2 vs DVFS_ONLY | energy_kwh | 10 | 97.4905 | 0.8394 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs DVFS_ONLY | carbon_kg | 10 | 99.8307 | 0.0503 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs DVFS_ONLY | sla_violation_pct | 10 | 4.5273 | 6.7508 | 0.1636 | 0.002 | 10 | 1.0 | False |
-| GREEDY_V2 vs EAH | energy_kwh | 10 | 13.8642 | 3.5546 | 0.0 | 0.002 | 10 | 0.0001 | True |
-| GREEDY_V2 vs EAH | carbon_kg | 10 | 86.7209 | 8.936 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | sla_violation_pct | 10 | -0.0007 | 0.0015 | 0.3434 | 1.0 | 1 | 1.0 | False |
-| GREEDY_V2 vs GREEDY_DVFS | energy_kwh | 10 | 0.8385 | 0.5184 | 0.0052 | 0.002 | 10 | 0.0595 | False |
-| GREEDY_V2 vs GREEDY_DVFS | carbon_kg | 10 | 0.8313 | 0.5316 | 0.0063 | 0.002 | 10 | 0.0634 | False |
-| GREEDY_V2 vs GREEDY_DVFS | sla_violation_pct | 10 | 2.236 | 2.3705 | 0.0616 | 0.002 | 10 | 0.5547 | False |
-| GREEDY_V2 vs GREEDY_MIN_CI | energy_kwh | 10 | 15.0976 | 3.1899 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs GREEDY_MIN_CI | carbon_kg | 10 | 14.9907 | 3.2064 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs GREEDY_MIN_CI | sla_violation_pct | 10 | 0.0 | 0.0 | 1.0 | 1.0 | 0 | 1.0 | False |
-| GREEDY_V2 vs LR_MMT | energy_kwh | 10 | 13.9524 | 3.419 | 0.0 | 0.002 | 10 | 0.0001 | True |
-| GREEDY_V2 vs LR_MMT | carbon_kg | 10 | 86.7368 | 8.945 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs LR_MMT | sla_violation_pct | 10 | 0.1787 | 0.4042 | 0.3434 | 1.0 | 1 | 1.0 | False |
-| GREEDY_V2 vs NPA | energy_kwh | 10 | 97.5051 | 0.836 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs NPA | carbon_kg | 10 | 99.8318 | 0.05 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs NPA | sla_violation_pct | 10 | 1.7867 | 4.0417 | 0.3434 | 1.0 | 1 | 1.0 | False |
-| GREEDY_V2 vs RLS | energy_kwh | 10 | 19.0526 | 3.1562 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs RLS | carbon_kg | 10 | 85.5493 | 9.2012 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs RLS | sla_violation_pct | 10 | -0.0073 | 0.0166 | 0.3434 | 1.0 | 1 | 1.0 | False |
-| GREEDY_V2 vs SVC | energy_kwh | 10 | 39.2855 | 7.7326 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs SVC | carbon_kg | 10 | 91.7484 | 6.3434 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs SVC | sla_violation_pct | 10 | 1.7867 | 4.0417 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs CEEM_ML | energy_kwh | 10 | 0.6209 | 1.8512 | 0.4674 | 0.5957 | 6 | 1.0 | False |
+| CAPS vs CEEM_ML | carbon_kg | 10 | 0.5619 | 1.7997 | 0.4979 | 0.6602 | 6 | 1.0 | False |
+| CAPS vs CEEM_ML | sla_violation_pct | 10 | 3.4193 | 4.0995 | 0.0918 | 0.002 | 10 | 0.918 | False |
+| CAPS vs DVFS_ONLY | energy_kwh | 10 | 97.592 | 0.737 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs DVFS_ONLY | carbon_kg | 10 | 99.8367 | 0.0463 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs DVFS_ONLY | sla_violation_pct | 10 | 4.5313 | 6.7598 | 0.1637 | 0.002 | 10 | 1.0 | False |
+| CAPS vs EAH | energy_kwh | 10 | 15.9598 | 2.7396 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | carbon_kg | 10 | 86.8875 | 8.9311 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | 0.0033 | 0.0075 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 3.1499 | 1.5804 | 0.0015 | 0.002 | 10 | 0.0191 | False |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | 3.082 | 1.5656 | 0.0016 | 0.002 | 10 | 0.0191 | False |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 2.24 | 2.3785 | 0.062 | 0.002 | 10 | 0.6818 | False |
+| CAPS vs GREEDY_MIN_CI | energy_kwh | 10 | 17.1187 | 2.5736 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs GREEDY_MIN_CI | carbon_kg | 10 | 16.9615 | 2.6092 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs GREEDY_MIN_CI | sla_violation_pct | 10 | 0.004 | 0.009 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs LR_MMT | energy_kwh | 10 | 16.0415 | 2.6676 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs LR_MMT | carbon_kg | 10 | 86.902 | 8.9395 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs LR_MMT | sla_violation_pct | 10 | 0.1827 | 0.4132 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs NPA | energy_kwh | 10 | 97.606 | 0.7338 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs NPA | carbon_kg | 10 | 99.8377 | 0.0461 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs NPA | sla_violation_pct | 10 | 1.7907 | 4.0508 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs RLS | energy_kwh | 10 | 20.9703 | 2.8652 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs RLS | carbon_kg | 10 | 85.7405 | 9.1931 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs RLS | sla_violation_pct | 10 | -0.0033 | 0.0075 | 0.3434 | 1.0 | 1 | 1.0 | False |
+| CAPS vs SVC | energy_kwh | 10 | 40.7791 | 7.1244 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs SVC | carbon_kg | 10 | 91.8441 | 6.3629 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs SVC | sla_violation_pct | 10 | 1.7907 | 4.0508 | 0.3434 | 1.0 | 1 | 1.0 | False |
+
+### 2019: CAPS with the smaller VMs vs CEEM-ML with the original ones, i.e. as published (family of 3)
+
+| comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
+|---|---|---|---|---|---|---|---|---|---|
+| CAPS after vs CEEM_ML before | energy_kwh | 10 | 20.603 | 3.7175 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS after vs CEEM_ML before | carbon_kg | 10 | 28.4197 | 7.2207 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS after vs CEEM_ML before | sla_violation_pct | 10 | 0.452 | 0.6759 | 0.1646 | 0.0312 | 6 | 0.1646 | False |
 
 
 ### 2011: run means
 
 | label | energy_kwh | carbon_kg | sla_violation_pct | avg_util_active | mean_freq_ratio_active |
 |---|---|---|---|---|---|
+| CAPS after | 3.4742 | 0.1375 | 7.9313 | 0.5442 | 0.8302 |
+| CAPS before | 3.5371 | 0.1632 | 4.738 | 0.4888 | 0.7753 |
 | CEEM_ML after | 3.7066 | 0.1717 | 10.7467 | 0.4234 | 0.7992 |
 | CEEM_ML before | 3.7871 | 0.2058 | 8.7293 | 0.3976 | 0.7687 |
 | EAH after | 3.6606 | 1.1812 | 7.182 | 0.4873 | 1.0 |
@@ -555,8 +636,6 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 | GREEDY_DVFS before | 3.7915 | 0.1966 | 9.2973 | 0.4365 | 0.7787 |
 | GREEDY_MIN_CI after | 3.9291 | 0.1658 | 7.014 | 0.4944 | 1.0 |
 | GREEDY_MIN_CI before | 4.1701 | 0.2104 | 4.5173 | 0.4473 | 1.0 |
-| GREEDY_V2 after | 3.681 | 0.156 | 7.014 | 0.4944 | 0.8336 |
-| GREEDY_V2 before | 3.779 | 0.1916 | 4.5173 | 0.4473 | 0.7837 |
 | RLS after | 3.8591 | 1.0703 | 6.4953 | 0.4821 | 1.0 |
 | RLS before | 4.0865 | 1.0529 | 4.282 | 0.4434 | 1.0 |
 | SVC after | 4.5733 | 1.5354 | 19.774 | 0.449 | 1.0 |
@@ -566,48 +645,56 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
+| CAPS after vs CAPS before | energy_kwh | 10 | 1.8602 | 1.0682 | 0.0034 | 0.002 | 10 | 0.0545 | False |
+| CAPS after vs CAPS before | carbon_kg | 10 | 7.1861 | 4.2934 | 0.0043 | 0.002 | 10 | 0.0646 | False |
+| CAPS after vs CAPS before | sla_violation_pct | 10 | -3.1933 | 2.1601 | 0.0086 | 0.0039 | 9 | 0.1032 | False |
 | CEEM_ML after vs CEEM_ML before | energy_kwh | 10 | 1.5027 | 1.8345 | 0.0969 | 0.0996 | 8 | 0.4119 | False |
 | CEEM_ML after vs CEEM_ML before | carbon_kg | 10 | 5.2079 | 7.4466 | 0.1481 | 0.1406 | 8 | 0.4119 | False |
 | CEEM_ML after vs CEEM_ML before | sla_violation_pct | 10 | -2.0173 | 2.3349 | 0.0824 | 0.0742 | 6 | 0.4119 | False |
 | EAH after vs EAH before | energy_kwh | 10 | 3.9522 | 2.1808 | 0.0027 | 0.0039 | 9 | 0.0455 | False |
 | EAH after vs EAH before | carbon_kg | 10 | 3.5239 | 9.1901 | 0.4082 | 0.4102 | 7 | 0.4119 | False |
-| EAH after vs EAH before | sla_violation_pct | 10 | -2.914 | 2.1925 | 0.0148 | 0.002 | 10 | 0.148 | False |
+| EAH after vs EAH before | sla_violation_pct | 10 | -2.914 | 2.1925 | 0.0148 | 0.002 | 10 | 0.1337 | False |
 | GREEDY_DVFS after vs GREEDY_DVFS before | energy_kwh | 10 | 2.3924 | 1.2801 | 0.0022 | 0.0039 | 9 | 0.0421 | False |
-| GREEDY_DVFS after vs GREEDY_DVFS before | carbon_kg | 10 | 7.8622 | 5.0981 | 0.0068 | 0.0039 | 9 | 0.0994 | False |
+| GREEDY_DVFS after vs GREEDY_DVFS before | carbon_kg | 10 | 7.8622 | 5.0981 | 0.0068 | 0.0039 | 9 | 0.0928 | False |
 | GREEDY_DVFS after vs GREEDY_DVFS before | sla_violation_pct | 10 | -2.3567 | 2.5462 | 0.0658 | 0.0195 | 9 | 0.3947 | False |
 | GREEDY_MIN_CI after vs GREEDY_MIN_CI before | energy_kwh | 10 | 4.9136 | 2.6651 | 0.0024 | 0.0039 | 9 | 0.0434 | False |
-| GREEDY_MIN_CI after vs GREEDY_MIN_CI before | carbon_kg | 10 | 9.6462 | 6.218 | 0.0066 | 0.002 | 10 | 0.0994 | False |
-| GREEDY_MIN_CI after vs GREEDY_MIN_CI before | sla_violation_pct | 10 | -2.4967 | 2.0977 | 0.0247 | 0.002 | 10 | 0.2223 | False |
-| GREEDY_V2 after vs GREEDY_V2 before | energy_kwh | 10 | 2.3474 | 1.3369 | 0.0032 | 0.0059 | 9 | 0.0519 | False |
-| GREEDY_V2 after vs GREEDY_V2 before | carbon_kg | 10 | 7.3788 | 5.2457 | 0.0111 | 0.002 | 10 | 0.1348 | False |
-| GREEDY_V2 after vs GREEDY_V2 before | sla_violation_pct | 10 | -2.4967 | 2.0977 | 0.0247 | 0.002 | 10 | 0.2223 | False |
+| GREEDY_MIN_CI after vs GREEDY_MIN_CI before | carbon_kg | 10 | 9.6462 | 6.218 | 0.0066 | 0.002 | 10 | 0.0928 | False |
+| GREEDY_MIN_CI after vs GREEDY_MIN_CI before | sla_violation_pct | 10 | -2.4967 | 2.0977 | 0.0247 | 0.002 | 10 | 0.1976 | False |
 | RLS after vs RLS before | energy_kwh | 10 | 5.5309 | 1.5827 | 0.0 | 0.002 | 10 | 0.0005 | True |
 | RLS after vs RLS before | carbon_kg | 10 | -8.2718 | 9.8012 | 0.0886 | 0.0742 | 7 | 0.4119 | False |
-| RLS after vs RLS before | sla_violation_pct | 10 | -2.2133 | 1.9571 | 0.0308 | 0.0039 | 9 | 0.2223 | False |
+| RLS after vs RLS before | sla_violation_pct | 10 | -2.2133 | 1.9571 | 0.0308 | 0.0039 | 9 | 0.2154 | False |
 | SVC after vs SVC before | energy_kwh | 10 | 6.4671 | 2.9971 | 0.0009 | 0.0039 | 9 | 0.0174 | False |
-| SVC after vs SVC before | carbon_kg | 10 | 6.7275 | 4.7159 | 0.0104 | 0.0098 | 9 | 0.1348 | False |
-| SVC after vs SVC before | sla_violation_pct | 10 | -12.3627 | 9.1118 | 0.0134 | 0.002 | 10 | 0.1471 | False |
+| SVC after vs SVC before | carbon_kg | 10 | 6.7275 | 4.7159 | 0.0104 | 0.0098 | 9 | 0.1141 | False |
+| SVC after vs SVC before | sla_violation_pct | 10 | -12.3627 | 9.1118 | 0.0134 | 0.002 | 10 | 0.1337 | False |
 
-### 2011: greedy v2 vs every scheduler, all with the smaller VMs (family of 18)
+### 2011: CAPS vs every scheduler, all with the smaller VMs (family of 18)
 
 | comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
 |---|---|---|---|---|---|---|---|---|---|
-| GREEDY_V2 vs CEEM_ML | energy_kwh | 10 | 0.0497 | 2.1482 | 0.9594 | 0.9668 | 7 | 1.0 | False |
-| GREEDY_V2 vs CEEM_ML | carbon_kg | 10 | 7.9993 | 4.236 | 0.0021 | 0.0039 | 9 | 0.0228 | False |
-| GREEDY_V2 vs CEEM_ML | sla_violation_pct | 10 | 3.7327 | 2.0135 | 0.0023 | 0.002 | 10 | 0.0233 | False |
-| GREEDY_V2 vs EAH | energy_kwh | 10 | 1.5233 | 2.1496 | 0.1434 | 0.1484 | 6 | 0.8603 | False |
-| GREEDY_V2 vs EAH | carbon_kg | 10 | 85.7514 | 4.5439 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs EAH | sla_violation_pct | 10 | 0.168 | 0.6066 | 0.5465 | 0.5469 | 6 | 1.0 | False |
-| GREEDY_V2 vs GREEDY_DVFS | energy_kwh | 10 | 0.2756 | 0.5334 | 0.2725 | 0.2598 | 7 | 1.0 | False |
-| GREEDY_V2 vs GREEDY_DVFS | carbon_kg | 10 | 0.4505 | 0.3427 | 0.0156 | 0.0234 | 8 | 0.1248 | False |
-| GREEDY_V2 vs GREEDY_DVFS | sla_violation_pct | 10 | 4.64 | 2.7212 | 0.0039 | 0.002 | 10 | 0.0348 | False |
-| GREEDY_V2 vs GREEDY_MIN_CI | energy_kwh | 10 | 6.1487 | 2.3025 | 0.0002 | 0.002 | 10 | 0.0023 | True |
-| GREEDY_V2 vs GREEDY_MIN_CI | carbon_kg | 10 | 6.0674 | 2.0968 | 0.0001 | 0.002 | 10 | 0.0014 | True |
-| GREEDY_V2 vs GREEDY_MIN_CI | sla_violation_pct | 10 | 0.0 | 0.0 | 1.0 | 1.0 | 0 | 1.0 | False |
-| GREEDY_V2 vs RLS | energy_kwh | 10 | 6.6376 | 2.1404 | 0.0001 | 0.002 | 10 | 0.0009 | True |
-| GREEDY_V2 vs RLS | carbon_kg | 10 | 84.3569 | 4.4048 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs RLS | sla_violation_pct | 10 | -0.5187 | 0.7558 | 0.155 | 0.125 | 7 | 0.8603 | False |
-| GREEDY_V2 vs SVC | energy_kwh | 10 | 20.2691 | 6.0425 | 0.0 | 0.002 | 10 | 0.0005 | True |
-| GREEDY_V2 vs SVC | carbon_kg | 10 | 88.5316 | 4.4131 | 0.0 | 0.002 | 10 | 0.0 | True |
-| GREEDY_V2 vs SVC | sla_violation_pct | 10 | 12.76 | 11.334 | 0.0314 | 0.0039 | 9 | 0.2195 | False |
+| CAPS vs CEEM_ML | energy_kwh | 10 | 5.2862 | 3.3905 | 0.0064 | 0.002 | 10 | 0.0387 | False |
+| CAPS vs CEEM_ML | carbon_kg | 10 | 13.9001 | 5.4312 | 0.0003 | 0.002 | 10 | 0.0024 | True |
+| CAPS vs CEEM_ML | sla_violation_pct | 10 | 2.8153 | 2.5706 | 0.0351 | 0.0117 | 9 | 0.1444 | False |
+| CAPS vs EAH | energy_kwh | 10 | 6.7949 | 2.6011 | 0.0002 | 0.002 | 10 | 0.0023 | True |
+| CAPS vs EAH | carbon_kg | 10 | 86.7613 | 4.4853 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | -0.7493 | 1.2291 | 0.2012 | 0.2109 | 7 | 0.2012 | False |
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 5.5283 | 1.4462 | 0.0 | 0.002 | 10 | 0.0001 | True |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | 6.8645 | 3.4256 | 0.0014 | 0.002 | 10 | 0.0114 | False |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 3.7227 | 3.2424 | 0.0289 | 0.0176 | 8 | 0.1444 | False |
+| CAPS vs GREEDY_MIN_CI | energy_kwh | 10 | 11.1098 | 2.4262 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs GREEDY_MIN_CI | carbon_kg | 10 | 12.1278 | 3.9909 | 0.0001 | 0.002 | 10 | 0.0008 | True |
+| CAPS vs GREEDY_MIN_CI | sla_violation_pct | 10 | -0.9173 | 0.8731 | 0.0414 | 0.0312 | 8 | 0.1444 | False |
+| CAPS vs RLS | energy_kwh | 10 | 11.6455 | 2.35 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs RLS | carbon_kg | 10 | 85.5275 | 4.2929 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs RLS | sla_violation_pct | 10 | -1.436 | 0.8509 | 0.0041 | 0.0039 | 9 | 0.0287 | False |
+| CAPS vs SVC | energy_kwh | 10 | 24.4739 | 6.2819 | 0.0 | 0.002 | 10 | 0.0001 | True |
+| CAPS vs SVC | carbon_kg | 10 | 89.3534 | 4.2813 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs SVC | sla_violation_pct | 10 | 11.8427 | 10.6408 | 0.0329 | 0.0059 | 9 | 0.1444 | False |
+
+### 2011: CAPS with the smaller VMs vs CEEM-ML with the original ones, i.e. as published (family of 3)
+
+| comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
+|---|---|---|---|---|---|---|---|---|---|
+| CAPS after vs CEEM_ML before | energy_kwh | 10 | 6.7552 | 3.2986 | 0.0012 | 0.0039 | 9 | 0.0025 | True |
+| CAPS after vs CEEM_ML before | carbon_kg | 10 | 18.8715 | 5.913 | 0.0 | 0.002 | 10 | 0.0001 | True |
+| CAPS after vs CEEM_ML before | sla_violation_pct | 10 | 0.798 | 3.9403 | 0.6577 | 0.6621 | 6 | 0.6577 | False |
 

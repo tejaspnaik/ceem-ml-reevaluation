@@ -192,7 +192,7 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
       results: results/rightsized
     experiment:
       sources: [google]
-      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI, GREEDY_DVFS, GREEDY_V2]
+      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI, GREEDY_DVFS, CAPS]
     workload:
       carbon:
         zones: [CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM, US-SE-SOCO]
@@ -203,7 +203,7 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
       results: results/rightsized2011
     experiment:
       sources: [google]
-      algorithms: [CEEM_ML, EAH, SVC, RLS, GREEDY_MIN_CI, GREEDY_DVFS, GREEDY_V2]
+      algorithms: [CEEM_ML, EAH, SVC, RLS, GREEDY_MIN_CI, GREEDY_DVFS, CAPS]
     workload:
       rightsize_ram_gb: 1
   swing:                                  # main setup with 5 western/central US zones whose cleanest zone changes (A-82):

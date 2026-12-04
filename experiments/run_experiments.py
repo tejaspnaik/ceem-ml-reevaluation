@@ -110,7 +110,7 @@ def base_properties():
         "interval_s": s["interval_s"], "run_cap_s": E["run_cap_h"] * 3600, "vm_mips": w["vm_mips_per_vcpu"],
         "vm_bw": h["vm_bw_mbps"] * 1000, "vm_size_mb": h["vm_image_gb"] * 1000,
         "prior_u": json.loads((path(CFG, "predictions") / "prior.json").read_text())["u_prior"],
-        "prior_duration_s": float(tasks.duration_s[tasks.window.isin(train_windows(CFG))].mean()),     # GREEDY_V2 (A-87)
+        "prior_duration_s": float(tasks.duration_s[tasks.window.isin(train_windows(CFG))].mean()),     # CAPS (A-87)
         "deadline_factor": s["sla"]["deadline_factor"], "sla_delta": s["sla"]["delta"],
         "zones": ",".join(h["zones"]), "host_types": ",".join(h["types"]), "host_bw": h["bw_mbps"] * 1000,
         "host_storage_mb": h["storage_gb"] * 1000, "p_sleep": h["sleep_power_w"], "sleep_empty": "true",
@@ -119,6 +119,7 @@ def base_properties():
         "ceem.gamma0": s["ceem_ml"]["gamma0"], "ceem.lambda": s["ceem_ml"]["lambda"],
         "ceem.adaptive": str(s["ceem_ml"]["adaptive_weights"]).lower(), "ceem.dvfs_rule": s["ceem_ml"]["dvfs_rule"],
         "ceem.temporal_shift": str(s["ceem_ml"]["temporal_shift"]).lower(), "ceem.shift_min_gain": s["ceem_ml"]["shift_min_gain"],
+        "caps.energy_weight": s["caps"]["energy_weight"], "caps.slack_share": s["caps"]["slack_share"],
         "lr.window": s["lr"]["window"], "lr.safety": s["lr"]["safety"],
         "ceem.sigma_u": float(np.sqrt(json.loads((path(CFG, "models") / "lstm_meta.json").read_text())["best_val_mse"])),
         "ceem.sigma_prior": json.loads((path(CFG, "predictions") / "prior.json").read_text())["u_prior_std"],

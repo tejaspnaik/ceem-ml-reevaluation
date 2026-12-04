@@ -169,13 +169,34 @@ public final class CeemDatacenter extends PowerDatacenter {
     /** Emissions (g) of sending a VM to `zone`: a new job's input data from the home zone, a running VM's memory and data
      *  from where it is. 0 within a zone or without network costs. */
     public double moveGrams(Vm vm, String zone, double now) {
-        DvfsPowerHost at = (DvfsPowerHost) vm.getHost();
-        String from = at == null ? homeZone : at.zone;
-        if (homeZone.isEmpty() || from.equals(zone)) {
+        double kwh = moveKwh(vm, zone);
+        return kwh == 0 ? 0 : kwh * (carbon.observed(sender(vm), now) + carbon.observed(zone, now)) / 2;
+    }
+
+    /** Network energy (kWh) behind {@link #moveGrams}. */
+    public double moveKwh(Vm vm, String zone) {
+        if (homeZone.isEmpty() || sender(vm).equals(zone)) {
             return 0;
         }
-        double gb = dataGb + (at == null ? 0 : vm.getRam() / 1024.0);
-        return gb * kwhPerGb * (carbon.observed(from, now) + carbon.observed(zone, now)) / 2;
+        return (dataGb + (vm.getHost() == null ? 0 : vm.getRam() / 1024.0)) * kwhPerGb;
+    }
+
+    private String sender(Vm vm) {
+        return vm.getHost() == null ? homeZone : ((DvfsPowerHost) vm.getHost()).zone;
+    }
+
+    /** CPU work (MI) a running VM has asked for since its start, and the part of it that it did not get. */
+    public double[] workOf(Vm vm, double now) {
+        TaskSpec t = byVm.get(vm.getId());
+        double asked = 0;
+        for (int k = 0; k <= t.window(now, interval); k++) {
+            double from = Math.max(t.start, (t.startWin + k) * interval);
+            double to = Math.min(now, (t.startWin + k + 1) * interval);
+            asked += Math.max(0, to - from) * t.demandAt(k) * vm.getNumberOfPes() * vm.getMips();
+        }
+        List<ResCloudlet> exec = vm.getCloudletScheduler().getCloudletExecList();
+        double got = exec.isEmpty() ? asked : t.lengthMi(vmMips, interval) - exec.get(0).getRemainingCloudletLength();
+        return new double[]{asked, Math.max(0, asked - got)};
     }
 
     /** Network energy and carbon of moving `gb` between two zones (intensity: mean of both at `now`). */

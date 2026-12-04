@@ -100,7 +100,7 @@ public abstract class BasePolicy extends PowerVmAllocationPolicyAbstract {
         return t.measured(t.window(now, interval), prior) * capacity(vm);
     }
 
-    /** Load the governor sees: the last completed window, as every other decision (GREEDY_V2: the current one). */
+    /** Load the governor sees: the last completed window, as every other decision (CAPS: the current one). */
     protected double governorDemand(Vm vm, double now) {
         return measuredDemand(vm, now);
     }
