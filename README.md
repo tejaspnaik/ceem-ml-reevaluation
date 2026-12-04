@@ -110,7 +110,8 @@ format; it reads `EM_API_KEY` from the environment or the git-ignored `.env` and
 | Same pipeline on 2019 per-task data (optional) | export with `scripts\bigquery\README.md`, then `.\scripts\run_google2019.ps1` | `data/2019/`, `models/2019/`, `results/2019/`, comparison in `results/tables/google2019_comparison.md` |
 | Main setup statistics | `python paper/window_stats.py`, `python paper/forecast_ablation.py` (after `run_main.ps1`) | `results/main/tables/window_stats.md`, `results/main/forecast_ablation/` |
 | Follow-ups: Greedy+DVFS, zones whose cleanest zone changes (profile `swing`), inter-zone costs, 20 test windows (profile `main20`, needs the extra BigQuery export) | `python paper/followup.py --study all` (or `greedy_dvfs`, `swing`, `netcost`, `windows20`, `report`) | `results/main/followup/`, `results/swing/followup/`, `results/main/tables/followup.md` (A-81…A-84) |
-| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 27 Python + 20 Java tests |
+| Greedy v2 (no ML, instant CPU speed, transfer check) on all setups; every scheduler with VMs that fit the job (profiles `rightsized`, `rightsized2011`) | `python paper/followup.py --study v2` (also `v2_swing`, `v2_europe`, `v2_2011`), `--study rightsized`, `--study rightsized2011`, then `--study report` | `results/*/followup/v2/`, `results/rightsized*/`, `results/main/tables/followup.md` sections 7 and 8 (A-87, A-88) |
+| Tests (Phase 11) | `.\.venv\Scripts\python.exe -m pytest tests` and `mvn -f simulator\pom.xml test` | 29 Python + 22 Java tests |
 | Everything | `.\experiments\run_all.ps1` | all of the above (~25 min) |
 
 A single simulation: `java -jar simulator\target\ceem-sim.jar results\raw\runs\<run_id>\run.properties`;
@@ -146,6 +147,7 @@ A single simulation: `java -jar simulator\target\ceem-sim.jar results\raw\runs\<
 | Eq. 5, 7, 8 objective, carbon-aware allocation, adaptive weights | `simulator/.../policy/CeemMlPolicy.java` |
 | Eq. 9 SLA | `TaskSpec.java` (deadline), `CeemDatacenter.java` (completion) |
 | EAH / SVC / RLS | `policy/EahPolicy.java`, `policy/SvcPolicy.java`, `policy/RlsPolicy.java` |
+| Greedy rules: cleanest zone, + DVFS / v2 (no ML, instant CPU speed, transfer check) | `policy/GreedyMinCiPolicy.java` / `policy/GreedyV2Policy.java` |
 | Experiment matrix, statistics, figures | `experiments/run_experiments.py`, `evaluate_results.py`, `make_figures.py` |
 
 ## Project layout

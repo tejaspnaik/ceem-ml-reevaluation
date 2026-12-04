@@ -100,12 +100,17 @@ public abstract class BasePolicy extends PowerVmAllocationPolicyAbstract {
         return t.measured(t.window(now, interval), prior) * capacity(vm);
     }
 
-    /** Reactive governor (DVFS-only, Greedy+DVFS): lowest P-state keeping measured host and per-vCPU load within U_max. */
+    /** Load the governor sees: the last completed window, as every other decision (GREEDY_V2: the current one). */
+    protected double governorDemand(Vm vm, double now) {
+        return measuredDemand(vm, now);
+    }
+
+    /** Reactive governor (DVFS-only, Greedy+DVFS): lowest P-state keeping host and per-vCPU load within U_max. */
     protected int governorLevel(DvfsPowerHost h, List<Vm> vms, double now) {
         double demand = 0;
         double maxU = 0;
         for (Vm vm : vms) {
-            double dv = measuredDemand(vm, now);
+            double dv = governorDemand(vm, now);
             demand += dv;
             maxU = Math.max(maxU, dv / capacity(vm));
         }

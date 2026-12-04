@@ -161,6 +161,40 @@ class SimulatorTest {
     }
 
     @Test
+    void greedyV2MovesAJobOnlyWhenThatSavesCarbon() throws Exception {
+        // prior 900 s: (100 W * 2048 / 8192 + 100 W * 500 / 4000) * 0.25 h = 9.375 Wh -> 5.625 g in PL, 0.1875 g in SE;
+        // sending x GB at 0.02 kWh/GB costs 0.02 * (600 + 20) / 2 = 6.2 g per GB, so moving pays below 0.877 GB
+        List<String> rows = List.of("t0,0,600,2,2048,0.5;0.5,0.25;0.5");
+        for (String[] c : new String[][]{{"0.85", "SE"}, {"0.9", "PL"}}) {
+            Map<String, String> net = Map.of("prior_duration_s", "900", "net.home_zone", "PL", "net.data_gb", c[0], "net.kwh_per_gb", "0.02");
+            assertEquals(c[1], SelfTest.simulate("GREEDY_V2", rows, net).dc().tasks().get(0).zone, c[0] + " GB");
+            assertEquals("SE", SelfTest.simulate("GREEDY_MIN_CI", rows, net).dc().tasks().get(0).zone);    // ignores the transfer
+        }
+        assertEquals("SE", SelfTest.simulate("GREEDY_V2", rows, Map.of("prior_duration_s", "900")).dc().tasks().get(0).zone);
+    }
+
+    @Test
+    void greedyV2NeedsNoForecastAndItsGovernorFollowsTheCurrentLoad() throws Exception {
+        // load jumps from 10 % to 90 % at t = 300: a governor that looks back throttles the second window, V2 does not
+        List<String> rows = List.of("t0,0,600,2,2048,0.1;0.9,0.1;0.9");
+        Map<String, String> ov = new java.util.HashMap<>(TWO_LEVEL);
+        ov.put("prior_duration_s", "900");
+        Simulation.Result v2 = SelfTest.simulate("GREEDY_V2", rows, ov);
+        assertEquals(600.0, v2.dc().tasks().get(0).finish, 0.2);
+        assertEquals(0.75, (double) v2.dc().summary().get("mean_freq_ratio_active"), 1e-3);     // half speed, then full
+        assertTrue(SelfTest.simulate("GREEDY_DVFS", rows, ov).dc().tasks().get(0).finish > 700);
+        java.nio.file.Path f = java.nio.file.Files.createTempFile("ceem-carbon", ".csv");      // forecasts say PL, readings SE
+        StringBuilder b = new StringBuilder("hour,zone,ci_obs,ci_hat_next\n");
+        for (int h = 0; h < 48; h++) {
+            b.append(h).append(",PL,600,20\n").append(h).append(",SE,20,600\n");
+        }
+        java.nio.file.Files.writeString(f, b);
+        ov.put("carbon_file", f.toString());
+        assertEquals("SE", SelfTest.simulate("GREEDY_V2", rows, ov).dc().tasks().get(0).zone);
+        assertEquals("PL", SelfTest.simulate("GREEDY_DVFS", rows, ov).dc().tasks().get(0).zone);
+    }
+
+    @Test
     void selfTestEnergyAndCarbonUnits() throws Exception {
         assertTrue(SelfTest.run().startsWith("selftest OK"));
     }

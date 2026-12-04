@@ -154,6 +154,58 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
       algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI, GREEDY_DVFS]
       seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
       test_window_hours: [558, 570, 582, 594, 606, 618, 630, 642, 654, 666, 564, 576, 588, 600, 612, 624, 636, 648, 660, 672]
+  europe:                                 # main setup on the 4 fully measured European zones of May 2019 (A-85): IN-SO
+    trace: 2019                           # dropped (100 % estimated); 25 hosts per zone keep the 100-host total.
+    carbon_origin_utc: "2019-05-02T03:00:00+00:00"   # Workload, LSTM and usage forecasts are main's (paper/followup.py)
+    paths:
+      raw_carbon: data/raw/carbon2019
+      interim: data/europe/interim
+      processed: data/europe/processed
+      predictions: data/europe/predictions
+      models: models/europe
+      results: results/europe
+    experiment:
+      sources: [google]
+      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI, GREEDY_DVFS]
+    hosts:
+      zones: [SE, FR, DE, PL]
+      hosts_per_zone: {S: 9, M: 9, L: 7}
+    workload:
+      carbon:
+        zones: [SE, FR, DE, PL]
+    predictors:
+      gbr:
+        horizons: 24
+    scheduling:
+      ceem_ml:
+        temporal_shift: true
+  rightsized:                             # main setup with VMs that fit the job (A-88), for every scheduler; RLS retrained
+    <<: *main                             # (paper/followup.py --study rightsized)
+    paths:
+      raw_task_events: data/raw/google2019/tasks_2019.csv
+      raw_task_usage: data/raw/google2019
+      raw_carbon: data/raw/carbon2019_et
+      interim: data/main/interim          # same tasks and forecasts; scenario files are named *_fit1
+      processed: data/main/processed
+      predictions: data/main/predictions
+      models: models/rightsized
+      results: results/rightsized
+    experiment:
+      sources: [google]
+      algorithms: [CEEM_ML, EAH, SVC, RLS, NPA, DVFS_ONLY, LR_MMT, GREEDY_MIN_CI, GREEDY_DVFS, GREEDY_V2]
+    workload:
+      carbon:
+        zones: [CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM, US-SE-SOCO]
+      rightsize_ram_gb: 1
+  rightsized2011:                         # the same on the 2011 trace (default setup)
+    paths:
+      models: models/rightsized2011
+      results: results/rightsized2011
+    experiment:
+      sources: [google]
+      algorithms: [CEEM_ML, EAH, SVC, RLS, GREEDY_MIN_CI, GREEDY_DVFS, GREEDY_V2]
+    workload:
+      rightsize_ram_gb: 1
   swing:                                  # main setup with 5 western/central US zones whose cleanest zone changes (A-82):
     trace: 2019                           # CAISO cleanest in 49 and PACW in 31 of the 80 test-run hours (main: CA-ON in all).
     carbon_origin_utc: "2019-05-02T03:00:00+00:00"   # Workload, LSTM and usage forecasts are main's (paper/followup.py)

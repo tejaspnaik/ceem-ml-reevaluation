@@ -29,6 +29,25 @@ def test_flexibility_label(monkeypatch):
     assert list(rx.flexible(t.drop(columns="priority"))) == [0] * 5            # synthetic tasks: no tier
 
 
+def test_rightsized_vm_memory_covers_the_request_and_never_grows():
+    import run_experiments as rx
+    gb = np.array([0.02, 0.4, 1.0, 1.01, 3.2, 5.0])                                # requests, as a share of 64 GB
+    t = pd.DataFrame({"mem_req": gb / 64, "ram_mb": [2048, 2048, 2048, 2048, 4096, 8192]})
+    r = rx.rightsized(t, 1)
+    assert list(r) == [1024, 1024, 1024, 2048, 4096, 5120]
+    assert (r >= gb * 1024).all() and (r <= t.ram_mb).all()
+
+
+def test_rightsized_profile_is_main_with_smaller_vms(monkeypatch):
+    monkeypatch.setenv("CEEM_PROFILE", "main")
+    main = common.load_config()
+    monkeypatch.setenv("CEEM_PROFILE", "rightsized")
+    fit = common.load_config()
+    assert main["workload"].pop("rightsize_ram_gb") == 0 and fit["workload"].pop("rightsize_ram_gb") == 1
+    assert all(main[k] == fit[k] for k in ("hosts", "workload", "scheduling", "predictors"))
+    assert fit["replication"]["paths"]["results"] == "results/rightsized"          # main's stored runs stay untouched
+
+
 def test_k_hour_features_use_only_the_past():
     from train_gbr import features
     hours = np.arange(72)

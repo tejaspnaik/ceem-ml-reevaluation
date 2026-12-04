@@ -21,7 +21,7 @@ import org.cloudbus.cloudsim.Vm;
  * tick (VMs migrating in count on their target, as in CEEM-ML), and a new VM can raise the frequency at once: the
  * greedy rule plus a forecast-free DVFS, to tell how much of CEEM-ML's lead over greedy is DVFS alone.
  */
-public final class GreedyMinCiPolicy extends EahPolicy {
+public class GreedyMinCiPolicy extends EahPolicy {
     private final boolean dvfs;
 
     public GreedyMinCiPolicy(List<DvfsPowerHost> hosts, SimConfig cfg, DecisionLog log, boolean dvfs) {

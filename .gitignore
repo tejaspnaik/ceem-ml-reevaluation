@@ -23,10 +23,13 @@ results/main/forecast_ablation/*/runs/
 results/main/forecast_ablation/*/scenarios/
 data/swing/
 data/main20/
+data/europe/
 results/*/followup/**/runs/
 results/*/followup/**/scenarios/
 results/swing/forecast_ablation/
 results/swing/processed/
+results/europe/forecast_ablation/
+results/europe/processed/
 results/main20/raw/
 results/paper_faithful/*/raw/runs/
 

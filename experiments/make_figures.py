@@ -31,9 +31,10 @@ SOURCES = CFG["replication"]["experiment"]["sources"]
 # fixed slot per algorithm (validated 8-slot categorical palette, light surface)
 COLOR = {"CEEM_ML": "#2a78d6", "EAH": "#eb6834", "SVC": "#1baf7a", "RLS": "#eda100", "NPA": "#e87ba4",
          "DVFS_ONLY": "#008300", "LR_MMT": "#6250d6", "GREEDY_MIN_CI": "#e34948",
-         "GREEDY_DVFS": "#7f4f24"}                    # 9th series (A-81): dark brown, apart from the 8 slots
+         "GREEDY_DVFS": "#7f4f24", "GREEDY_V2": "#0b0b0b"}    # 9th, 10th series (A-81, A-87): apart from the 8 slots
 LABEL = {"CEEM_ML": "CEEM-ML", "EAH": "EAH", "SVC": "SVC", "RLS": "RLS", "NPA": "NPA", "DVFS_ONLY": "DVFS-only",
-         "LR_MMT": "LR-MMT", "GREEDY_MIN_CI": "greedy min-CI", "GREEDY_DVFS": "greedy + DVFS"}
+         "LR_MMT": "LR-MMT", "GREEDY_MIN_CI": "greedy min-CI", "GREEDY_DVFS": "greedy + DVFS",
+         "GREEDY_V2": "greedy v2"}
 SOURCE = {"google": f"Google Cluster Trace {CFG['replication']['trace']}", "synthetic": "Synthetic Poisson workload"}
 METRIC = {"energy_kwh": ("Total energy (kWh)", 1), "carbon_kg": ("Carbon emissions (kgCO2)", 1),
           "sla_violation_pct": ("SLA violation rate (% of tasks)", 1), "avg_util_active": ("Average utilisation of powered-on hosts (%)", 100),
@@ -180,15 +181,17 @@ def fig_paired(pairs):
     for ax, m in zip(axes, ["energy_kwh", "carbon_kg", "sla_violation_pct", "avg_util_active"]):
         for i, b in enumerate(BASELINES):
             d = pairs[(pairs.metric == m) & (pairs.baseline == b)]
-            v = (d["diff"] if m == "sla_violation_pct" else d.rel_diff_pct).dropna().to_numpy()
+            col = "diff" if m == "sla_violation_pct" else "rel_diff_pct"
+            v = d[col].dropna().to_numpy()
             bp = ax.boxplot(v, positions=[i], widths=0.45, patch_artist=True, showfliers=True,
                             medianprops={"color": INK, "lw": 1.2}, whiskerprops={"color": MUTED},
                             capprops={"color": MUTED}, flierprops={"marker": "o", "ms": 2.5, "mfc": MUTED, "mec": "none"})
             bp["boxes"][0].set(facecolor=COLOR[b], alpha=0.35, edgecolor="none")
-            mean, lo, hi = ci(v)
+            w = d.groupby("seed")[col].mean().dropna()     # a seed is one test window: its task counts are not independent
+            mean, lo, hi = ci(w)
             ax.errorbar(i + 0.32, mean, yerr=[[mean - lo], [hi - mean]], fmt="o", ms=4.5, color=COLOR[b], ecolor=INK2,
                         elinewidth=1, capsize=2, mec=SURFACE, mew=1)
-            rows.append({"metric": m, "baseline": b, "n": len(v), "mean": mean, "ci_low": lo, "ci_high": hi,
+            rows.append({"metric": m, "baseline": b, "n": len(v), "windows": len(w), "mean": mean, "ci_low": lo, "ci_high": hi,
                          "median": np.median(v), "q1": np.percentile(v, 25), "q3": np.percentile(v, 75)})
         ax.axhline(0, color=INK2, lw=0.8)
         ax.set_xticks(range(len(BASELINES)), [f"vs {LABEL[b]}" for b in BASELINES], rotation=30 if len(BASELINES) > 3 else 0)
@@ -199,7 +202,7 @@ def fig_paired(pairs):
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     save(fig, "fig08_paired_improvements", pd.DataFrame(rows),
          f"Seed-paired improvements of CEEM-ML (positive = better) over all {rows[0]['n']} pairs per baseline (sources x "
-         "sizes x seeds): box = quartiles, dot and bar = mean with 95 % CI. Tests in results/tables/statistics.csv.")
+         f"sizes x seeds): box = quartiles; dot and bar = mean with 95 % CI over the {rows[0]['windows']} test windows (= seeds).")
 
 
 def fig_tradeoff(imp):

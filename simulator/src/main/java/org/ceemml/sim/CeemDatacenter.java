@@ -166,6 +166,18 @@ public final class CeemDatacenter extends PowerDatacenter {
         return t != null && t.resident && foreignZones.contains(h.zone);
     }
 
+    /** Emissions (g) of sending a VM to `zone`: a new job's input data from the home zone, a running VM's memory and data
+     *  from where it is. 0 within a zone or without network costs. */
+    public double moveGrams(Vm vm, String zone, double now) {
+        DvfsPowerHost at = (DvfsPowerHost) vm.getHost();
+        String from = at == null ? homeZone : at.zone;
+        if (homeZone.isEmpty() || from.equals(zone)) {
+            return 0;
+        }
+        double gb = dataGb + (at == null ? 0 : vm.getRam() / 1024.0);
+        return gb * kwhPerGb * (carbon.observed(from, now) + carbon.observed(zone, now)) / 2;
+    }
+
     /** Network energy and carbon of moving `gb` between two zones (intensity: mean of both at `now`). */
     private void chargeTransfer(double gb, String a, String b, double now) {
         double j = gb * kwhPerGb * 3.6e6;

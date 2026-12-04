@@ -35,5 +35,6 @@ vm_types:                                        # A-28
   - {vcpus: 2, ram_mb: 4096}
   - {vcpus: 4, ram_mb: 8192}
   - {vcpus: 8, ram_mb: 16384}
+rightsize_ram_gb: 0                              # > 0: VM memory = the job's request rounded up to this step (A-88)
 vm_mips_per_vcpu: 2200                           # A-22
 util_floor: 0.005                                # A-29

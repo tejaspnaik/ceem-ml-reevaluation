@@ -57,7 +57,8 @@ def _load(name):
 def scenario(source, n, window, seed, t_arr_h=1.0):
     """Scenario CSV for the simulator; Google: first n ranks of the window's pool (real offsets), synthetic: first n
     tasks of the seed's Poisson realisation with arrivals spread over t_arr_h hours (A-41, A-45)."""
-    name = f"{source}_w{window}_N{n}" + (f"_s{seed}_T{t_arr_h:g}" if source in PREFIX else "")
+    step = CFG["workload"]["rightsize_ram_gb"] if source == "google" else 0
+    name = f"{source}_w{window}_N{n}" + (f"_s{seed}_T{t_arr_h:g}" if source in PREFIX else "") + (f"_fit{step:g}" if step else "")
     f = SCEN / f"{name}.csv"
     if f.exists():
         return f
@@ -65,6 +66,8 @@ def scenario(source, n, window, seed, t_arr_h=1.0):
         t = _load("google_tasks")
         t = t[(t.window == window) & (t["rank"] < n)].copy()
         t["rel"] = t.arrival_s - window * 3600
+        if step:
+            t["ram_mb"] = rightsized(t, step)
     else:
         t = _load(f"{source}_tasks")
         t = t[(t.task_id.str.startswith(f"{PREFIX[source]}{seed}-")) & (t["rank"] < n)].copy()
@@ -83,6 +86,12 @@ def scenario(source, n, window, seed, t_arr_h=1.0):
     return f
 
 
+def rightsized(t, step):
+    """VM memory = the job's own request rounded up to a multiple of `step` GB, never above its catalog VM (A-88)."""
+    need = np.ceil(t.mem_req * CFG["workload"]["google"]["scale"]["mem_gb"] / step - 1e-9).clip(lower=1) * step * 1024
+    return np.minimum(t.ram_mb, need).astype(int)
+
+
 def flexible(t):
     """1 = delay-tolerant (free / best-effort-batch tier, low scheduling class), else 0; tasks without a tier
     (synthetic) and 2011 tasks (other priority scale) are latency-sensitive (A-74)."""
@@ -96,10 +105,12 @@ def flexible(t):
 def base_properties():
     h, s, w = CFG["hosts"], CFG["scheduling"], CFG["workload"]
     totals = {t: c * len(h["zones"]) for t, c in h["hosts_per_zone"].items()}
+    tasks = _load("google_tasks")
     p = {
         "interval_s": s["interval_s"], "run_cap_s": E["run_cap_h"] * 3600, "vm_mips": w["vm_mips_per_vcpu"],
         "vm_bw": h["vm_bw_mbps"] * 1000, "vm_size_mb": h["vm_image_gb"] * 1000,
         "prior_u": json.loads((path(CFG, "predictions") / "prior.json").read_text())["u_prior"],
+        "prior_duration_s": float(tasks.duration_s[tasks.window.isin(train_windows(CFG))].mean()),     # GREEDY_V2 (A-87)
         "deadline_factor": s["sla"]["deadline_factor"], "sla_delta": s["sla"]["delta"],
         "zones": ",".join(h["zones"]), "host_types": ",".join(h["types"]), "host_bw": h["bw_mbps"] * 1000,
         "host_storage_mb": h["storage_gb"] * 1000, "p_sleep": h["sleep_power_w"], "sleep_empty": "true",
