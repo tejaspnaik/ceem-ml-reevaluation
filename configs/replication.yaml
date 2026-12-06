@@ -197,6 +197,18 @@ profiles:                                 # CEEM_PROFILE=<name> overlays these k
       carbon:
         zones: [CA-ON, US-NE-ISNE, US-CAR-DUK, US-MIDA-PJM, US-SE-SOCO]
       rightsize_ram_gb: 1
+  trace2011_20:                           # 2011 trace (default setup) with 20 test windows (A-89): the 10 + 10 between them
+    paths:                                # (564 + 12k), read from the local trace; seed k < 10 = window k of the default runs,
+      interim: data/trace2011_20/interim  # which followup.py --study windows2011 asserts. Rule fixed before the runs:
+      processed: data/trace2011_20/processed   # Holm p < 0.01 and >= 18 of 20 windows agree; reported either way
+      predictions: data/trace2011_20/predictions
+      models: models/trace2011_20
+      results: results/trace2011_20
+    experiment:
+      sources: [google]
+      algorithms: [CEEM_ML, EAH, RLS, SVC, GREEDY_DVFS, CAPS]
+      seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+      test_window_hours: [558, 570, 582, 594, 606, 618, 630, 642, 654, 666, 564, 576, 588, 600, 612, 624, 636, 648, 660, 672]
   rightsized2011:                         # the same on the 2011 trace (default setup)
     paths:
       models: models/rightsized2011

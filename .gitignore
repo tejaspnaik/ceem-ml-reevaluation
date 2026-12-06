@@ -23,9 +23,11 @@ results/main/forecast_ablation/*/runs/
 results/main/forecast_ablation/*/scenarios/
 data/swing/
 data/main20/
+data/trace2011_20/
 data/europe/
 results/*/followup/**/runs/
 results/*/followup/**/scenarios/
+results/trace2011/windows20/*/runs/
 results/swing/forecast_ablation/
 results/swing/processed/
 results/europe/forecast_ablation/

@@ -698,3 +698,63 @@ VM memory = the job's request rounded up to a full GB (was: at least 2 GB). RLS 
 | CAPS after vs CEEM_ML before | carbon_kg | 10 | 18.8715 | 5.913 | 0.0 | 0.002 | 10 | 0.0001 | True |
 | CAPS after vs CEEM_ML before | sla_violation_pct | 10 | 0.798 | 3.9403 | 0.6577 | 0.6621 | 6 | 0.6577 | False |
 
+
+## 7b. 2011 trace with 20 test windows (A-89; seeds 10-19 = windows 564 + 12k)
+
+Added after the 10-window result (CAPS vs CEEM-ML energy: Holm p = 0.013). Rule fixed before the runs: significant = Holm p < 0.01 and >= 18 of 20 windows agree; the 10 new windows are also shown alone.
+
+### Run means, 20 windows
+
+| label | energy_kwh | carbon_kg | sla_violation_pct | avg_util_active | mean_freq_ratio_active |
+|---|---|---|---|---|---|
+| CAPS | 3.1966 | 0.1431 | 5.2857 | 0.4632 | 0.7726 |
+| CEEM_ML | 3.4892 | 0.194 | 8.1637 | 0.3759 | 0.789 |
+| EAH | 3.4243 | 1.1703 | 4.371 | 0.4198 | 1.0 |
+| GREEDY_DVFS | 3.484 | 0.1811 | 8.3777 | 0.415 | 0.7992 |
+| RLS | 3.6444 | 0.997 | 4.325 | 0.4226 | 1.0 |
+| SVC | 4.4379 | 1.5237 | 9.1487 | 0.3642 | 1.0 |
+
+### CAPS vs baselines, 20 windows (family of 9)
+
+| comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
+|---|---|---|---|---|---|---|---|---|---|
+| CAPS vs GREEDY_DVFS | energy_kwh | 20 | 6.9809 | 1.1334 | 0.0 | 0.0 | 20 | 0.0 | True |
+| CAPS vs GREEDY_DVFS | carbon_kg | 20 | 8.854 | 3.2982 | 0.0 | 0.0 | 18 | 0.0001 | True |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 20 | 3.092 | 1.3213 | 0.0001 | 0.0 | 19 | 0.0003 | True |
+| CAPS vs CEEM_ML | energy_kwh | 20 | 6.174 | 2.2036 | 0.0 | 0.0 | 18 | 0.0001 | True |
+| CAPS vs CEEM_ML | carbon_kg | 20 | 16.7068 | 3.9646 | 0.0 | 0.0 | 20 | 0.0 | True |
+| CAPS vs CEEM_ML | sla_violation_pct | 20 | 2.878 | 1.8277 | 0.0038 | 0.0018 | 18 | 0.0052 | True |
+| CAPS vs EAH | energy_kwh | 20 | 7.6053 | 2.0041 | 0.0 | 0.0 | 20 | 0.0 | True |
+| CAPS vs EAH | carbon_kg | 20 | 88.7188 | 2.2843 | 0.0 | 0.0 | 20 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 20 | -0.9147 | 0.5533 | 0.0026 | 0.0003 | 17 | 0.0052 | False |
+
+### CAPS vs baselines, the 10 new windows alone (family of 9)
+
+| comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
+|---|---|---|---|---|---|---|---|---|---|
+| CAPS vs GREEDY_DVFS | energy_kwh | 10 | 7.9045 | 1.8251 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs GREEDY_DVFS | carbon_kg | 10 | 9.9832 | 6.1122 | 0.005 | 0.0039 | 9 | 0.0149 | False |
+| CAPS vs GREEDY_DVFS | sla_violation_pct | 10 | 1.6247 | 0.7849 | 0.0011 | 0.0039 | 9 | 0.005 | True |
+| CAPS vs CEEM_ML | energy_kwh | 10 | 7.3556 | 3.4784 | 0.001 | 0.0039 | 9 | 0.005 | True |
+| CAPS vs CEEM_ML | carbon_kg | 10 | 20.491 | 5.7517 | 0.0 | 0.002 | 10 | 0.0001 | True |
+| CAPS vs CEEM_ML | sla_violation_pct | 10 | 1.7647 | 3.0618 | 0.2247 | 0.2324 | 8 | 0.2247 | False |
+| CAPS vs EAH | energy_kwh | 10 | 6.4612 | 2.4735 | 0.0002 | 0.002 | 10 | 0.0014 | True |
+| CAPS vs EAH | carbon_kg | 10 | 90.942 | 2.3011 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CAPS vs EAH | sla_violation_pct | 10 | -1.3593 | 0.9775 | 0.0118 | 0.002 | 10 | 0.0236 | False |
+
+### CEEM-ML vs EAH, 20 windows (family of 3; re-test of the 10-window energy saving)
+
+| comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
+|---|---|---|---|---|---|---|---|---|---|
+| CEEM_ML vs EAH | energy_kwh | 20 | 1.1161 | 2.9758 | 0.4421 | 0.4405 | 11 | 0.4421 | False |
+| CEEM_ML vs EAH | carbon_kg | 20 | 85.9982 | 2.5107 | 0.0 | 0.0 | 20 | 0.0 | True |
+| CEEM_ML vs EAH | sla_violation_pct | 20 | -3.7927 | 1.6223 | 0.0001 | 0.0 | 19 | 0.0002 | True |
+
+### CEEM-ML vs EAH, the 10 new windows alone (family of 3)
+
+| comparison | metric | n | mean | ci | p_t | p_flip | same_sign | p_holm | sig |
+|---|---|---|---|---|---|---|---|---|---|
+| CEEM_ML vs EAH | energy_kwh | 10 | -1.4176 | 4.8206 | 0.5226 | 0.5156 | 7 | 0.5226 | False |
+| CEEM_ML vs EAH | carbon_kg | 10 | 87.616 | 3.8285 | 0.0 | 0.002 | 10 | 0.0 | True |
+| CEEM_ML vs EAH | sla_violation_pct | 10 | -3.124 | 2.7265 | 0.0291 | 0.0059 | 9 | 0.0582 | False |
+
